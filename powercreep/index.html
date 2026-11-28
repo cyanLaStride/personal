@@ -302,6 +302,13 @@ const sideRows = i => sides[i].filter(allowed).map(p => p[0] === i
 // SAME: groups of card indexes that are functionally identical
 const twins = CARDS.map(() => []);
 for (const g of SAME) for (const i of g) twins[i] = g.filter(j => j !== i);
+// SHIFTED: groups of one-colour cards that are identical once colour is ignored (Manta Riders,
+// Goblin Balloon Brigade). Members of the same colour are already twins; only the others count here.
+const shiftTwins = CARDS.map(() => []);
+for (const g of (window.SHIFTED || [])) for (const i of g) shiftTwins[i] = g.filter(j => j !== i && !twins[i].includes(j) && CARDS[j][7] !== CARDS[i][7]);
+// Identical cards, plus the colour-shifted ones while "Compare across colours" is on.
+const twinsOf = i => opts.shift ? twins[i].concat(shiftTwins[i]) : twins[i];
+const isShiftTwin = (i, j) => shiftTwins[i].includes(j);
 
 // Every checkbox starts on except "shared types only" (user's choice, 2026-11-21).
 const opts = { likely: true, shift: true, sameTypes: false, generous: true, noUB: true, sort: "close",
@@ -408,7 +415,7 @@ function cardView(i) {
   // Shaped like pairs so they can share the row layout; the chip notes any type difference.
   const subtype = t => t.includes(" — ") ? t.split(" — ")[1] : "no subtype";
   const paired = new Set(ups.map(p => p[0]).concat(downs.map(p => p[1])));
-  const same = twins[i].filter(j => !gone(j)).filter(j => CARDS[j][TYPE] === c[TYPE] || (!opts.sameTypes && !paired.has(j))).map(j => [j, j, 1, [], [CARDS[j][TYPE] === c[TYPE] ? "identical in every way but name"
+  const same = twinsOf(i).filter(j => !gone(j)).filter(j => CARDS[j][TYPE] === c[TYPE] || (!opts.sameTypes && !paired.has(j))).map(j => [j, j, isShiftTwin(i, j) ? 3 : 1, [], [isShiftTwin(i, j) ? "identical apart from colour" : CARDS[j][TYPE] === c[TYPE] ? "identical in every way but name"
     : subtype(CARDS[j][TYPE]) + " instead of " + subtype(c[TYPE])]]);
   const nearUps = nearlyBetter[i].filter(allowed), nearDowns = nearlyWorse[i].filter(allowed);
   const side = sideRows(i);
@@ -420,7 +427,7 @@ function cardView(i) {
     section("nearUps", "close", "Close calls: nearly better", "Cards that beat this one except for a single concession, shown in amber: one point of power or toughness, one missing keyword, or one extra line that is or may be a drawback.", nearUps, 0),
     section("nearDowns", "close", "Close calls: nearly worse", "Cards this one beats except for a single concession, shown in amber.", nearDowns, 1),
     section("sides", "side", "Sidegrades", "Cards that do the same job, each ahead of the other in one way. Which is better depends on the deck.", side, 0),
-    section("same", "same", "Functionally identical", "Same cost, same stats, same rules text. Only the name, and sometimes the creature type, differs.", same, 0),
+    section("same", "same", "Functionally identical", "Same cost, same stats, same rules text. Only the name, and sometimes the creature type, differs. With \u201cCompare across colours\u201d on, this also lists cards that are the same in another colour.", same, 0),
   ].join("") : `<div class="empty">No strictly better or worse cards found for ${esc(c[NAME])} with these settings.<br>
       That usually means it does something unique enough that nothing lines up exactly.</div>`;
   document.title = c[NAME] + " · powercreep";
@@ -567,7 +574,7 @@ function deckView() {
     downs: worse[i].filter(p => allowed(p) && ok(p[1])),
     nearDowns: nearlyWorse[i].filter(p => allowed(p) && ok(p[1])),
     sides: sideRows(i).filter(p => ok(p[0])),
-    same: twins[i].filter(j => ok(j) && !gone(j)).map(j => [j, j, 1, [], ["functionally identical"]]),
+    same: twinsOf(i).filter(j => ok(j) && !gone(j)).map(j => [j, j, isShiftTwin(i, j) ? 3 : 1, [], [isShiftTwin(i, j) ? "identical apart from colour" : "functionally identical"]]),
   }));
   const withUps = info.filter(d => d.ups.length + d.nearUps.length);
   const visible = deck.only ? withUps : info;
@@ -694,7 +701,7 @@ function unbeatenFilter(c) {
 function unbeatenView() {
   document.title = "unbeaten · powercreep";
   const sort = UB_SORTS[opts.ubSort] || UB_SORTS.mv;
-  const all = CARDS.map((c, i) => i).filter(i => !gone(i) && !better[i].some(allowed) && !twins[i].some(j => !gone(j)));
+  const all = CARDS.map((c, i) => i).filter(i => !gone(i) && !better[i].some(allowed) && !twinsOf(i).some(j => !gone(j)));
   const list = all.filter(i => unbeatenFilter(CARDS[i]))
     .map(i => ({ i, k: sort.group(CARDS[i]) }))
     .sort((a, b) => sort.order(a.k, b.k) || CARDS[a.i][NAME].localeCompare(CARDS[b.i][NAME]));
@@ -1081,7 +1088,7 @@ const hidePeek = () => { peek.hidden = true; };
 function mapLinks(i) {
   const out = [];
   if (mapState.strict) for (const p of better[i].concat(worse[i])) if (allowed(p)) out.push([p[0] === i ? p[1] : p[0], "strict", p[0], p]);
-  if (mapState.same) for (const j of twins[i]) if (!gone(j)) out.push([j, "same", null, "same:" + Math.min(i, j) + "," + Math.max(i, j)]);
+  if (mapState.same) for (const j of twinsOf(i)) if (!gone(j)) out.push([j, "same", null, "same:" + Math.min(i, j) + "," + Math.max(i, j)]);
   if (mapState.close) for (const p of nearlyBetter[i].concat(nearlyWorse[i])) if (allowed(p)) out.push([p[0] === i ? p[1] : p[0], "close", p[0], p]);
   if (mapState.side) for (const p of sides[i]) if (allowed(p)) out.push([p[0] === i ? p[1] : p[0], "side", null, p]);
   return out;
