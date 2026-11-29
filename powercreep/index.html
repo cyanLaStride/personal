@@ -388,6 +388,7 @@ function rows(list, other, limit) {
     const o = sideOf(other, p), i = p[o], c = CARDS[i];
     const tags = (p[2] & 1 ? "" : `<span class="tag" title="Extra text looks like upside, unverified">likely</span>`)
                + (p[2] & 2 ? `<span class="tag" title="Only holds if you ignore colour">colour-shifted</span>` : "")
+               + (p[2] & 16 ? `<span class="tag" title="Each card is ahead of the other in one way">sidegrade</span>` : "")
                + (p[2] & 64 ? `<span class="tag" title="Only holds if coloured mana counts as generic">mana value only</span>` : "");
     return `<a class="row" href="${link(i)}">
       ${image(c, "normal")}
@@ -428,16 +429,15 @@ function cardView(i) {
   const same = twinsOf(i).filter(j => !gone(j)).filter(j => CARDS[j][TYPE] === c[TYPE] || (!opts.sameTypes && !paired.has(j))).map(j => [j, j, isShiftTwin(i, j) ? 3 : 1, [], [isShiftTwin(i, j) ? "identical apart from colour" : CARDS[j][TYPE] === c[TYPE] ? "identical in every way but name"
     : subtype(CARDS[j][TYPE]) + " instead of " + subtype(c[TYPE])]]);
   const nearUps = nearlyBetter[i].filter(allowed), nearDowns = nearlyWorse[i].filter(allowed);
-  const similar = nearUps.concat(nearDowns), otherEnd = p => p[0] === i ? 1 : 0;
   const side = sideRows(i);
+  // Identical cards, close calls and sidegrades all go in one "Similar" list.
+  const similar = same.concat(nearUps, nearDowns, side), otherEnd = p => p[0] === i ? 1 : 0;
   const body = ups.length + downs.length + same.length + nearUps.length + nearDowns.length + side.length ? [
     section("creptBy", "up", "Powercrept by", "Better cards printed after this one. The chips say what the newer card has over this one.", creptBy, 0),
     section("creeps", "down", "Powercreeps", "Older cards this one outclasses. The chips say what this card has over the older one.", creeps, 1),
     section("outclassed", "up", "Already outclassed by", "Better cards that existed before this one was printed.", outclassed, 0),
     section("weaker", "down", "Later, weaker versions", "Cards printed afterwards that this one still beats.", weaker, 1),
-    section("similar", "close", "Similar", "Cards that would be strictly better or worse than this one but for a single difference, shown in amber: one point of power or toughness, one missing keyword, or one extra line that is or may be a drawback. The chips say what each side has.", similar, otherEnd),
-    section("sides", "side", "Sidegrades", "Cards that do the same job, each ahead of the other in one way. Which is better depends on the deck.", side, 0),
-    section("same", "same", "Functionally identical", "Same cost, same stats, same rules text. Only the name, and sometimes the creature type, differs. With \u201cCompare across colours\u201d on, this also lists cards that are the same in another colour.", same, 0),
+    section("similar", "close", "Similar", "Cards that are functionally identical to this one, that would be strictly better or worse but for a single difference (one point of power or toughness, one missing keyword, or one extra line that is or may be a drawback), or that do the same job with each card ahead in one way. The chips say what each side has.", similar, otherEnd),
   ].join("") : `<div class="empty">No strictly better or worse cards found for ${esc(c[NAME])} with these settings.<br>
       That usually means it does something unique enough that nothing lines up exactly.</div>`;
   document.title = c[NAME] + " · powercreep";
@@ -448,9 +448,7 @@ function cardView(i) {
       <div class="tally">
         <button data-jump="creptBy outclassed" ${ups.length ? "" : "disabled"}><b style="color:var(--up)">${ups.length}</b><small>better cards</small></button>
         <button data-jump="creeps weaker" ${downs.length ? "" : "disabled"}><b style="color:var(--down)">${downs.length}</b><small>worse cards</small></button>
-        <button data-jump="same" ${same.length ? "" : "disabled"}><b style="color:var(--same)">${same.length}</b><small>identical</small></button>
         <button data-jump="similar" ${similar.length ? "" : "disabled"}><b style="color:var(--close)">${similar.length}</b><small>similar</small></button>
-        <button data-jump="sides" ${side.length ? "" : "disabled"}><b style="color:var(--side)">${side.length}</b><small>sidegrades</small></button>
       </div>
       <div class="meta">First printed ${c[DATE]} in ${esc(SETS[c[SET]])}.<br>
         <a href="https://scryfall.com/search?q=${encodeURIComponent('!"' + c[NAME] + '"')}" target="_blank" rel="noopener">View on Scryfall ↗</a>
@@ -613,10 +611,8 @@ function deckView() {
       </div>
       ${any ? [
         section("dUps", "up", "Upgrades", "Strictly better cards you could run instead.", cur.ups, 0),
-        section("dSimilar", "close", "Similar", "Would be strictly better or worse but for a single difference, shown in amber. The chips say what each side has.", cur.nearUps.concat(cur.nearDowns), p => p[0] === cur.i ? 1 : 0),
-        section("dSame", "same", "Straight swaps", "Functionally identical cards.", cur.same, 0),
+        section("dSimilar", "close", "Similar", "Functionally identical cards, cards that would be strictly better or worse but for a single difference, and sidegrades. The chips say what each side has.", cur.same.concat(cur.nearUps, cur.nearDowns, cur.sides), p => p[0] === cur.i ? 1 : 0),
         section("dDowns", "down", "Downgrades", "Strictly worse cards. This one already beats them.", cur.downs, 1),
-        section("dSides", "side", "Sidegrades", "Same job, each ahead of the other in one way.", cur.sides, 0),
       ].join("") : `<div class="empty">Nothing lines up with ${esc(c[NAME])} inside this deck's colours.</div>`}`;
   }
   // Redrawing replaces the card list, so remember how far it was scrolled.
