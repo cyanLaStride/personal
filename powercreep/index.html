@@ -370,8 +370,10 @@ function optionsBar(lead = "", sort = true) {
   </div>`;
 }
 
+// other: which end of a pair is the card being listed (0 or 1), or a function picking it per pair.
+const sideOf = (other, p) => typeof other === "function" ? other(p) : other;
 function sorted(list, other) {
-  const date = p => CARDS[p[other]][DATE];
+  const date = p => CARDS[p[sideOf(other, p)]][DATE];
   const cmp = {
     close: (a, b) => (a[2] & 2) - (b[2] & 2) || a[3].length - b[3].length || (b[2] & 1) - (a[2] & 1) || date(a).localeCompare(date(b)),
     new: (a, b) => date(b).localeCompare(date(a)),
@@ -383,7 +385,7 @@ function sorted(list, other) {
 const PAGE = 40;
 function rows(list, other, limit) {
   return list.slice(0, limit).map(p => {
-    const i = p[other], c = CARDS[i];
+    const o = sideOf(other, p), i = p[o], c = CARDS[i];
     const tags = (p[2] & 1 ? "" : `<span class="tag" title="Extra text looks like upside, unverified">likely</span>`)
                + (p[2] & 2 ? `<span class="tag" title="Only holds if you ignore colour">colour-shifted</span>` : "")
                + (p[2] & 64 ? `<span class="tag" title="Only holds if coloured mana counts as generic">mana value only</span>` : "");
@@ -392,7 +394,7 @@ function rows(list, other, limit) {
       <div>
         <div class="title">${esc(c[NAME])} <span>${symbols(c[COST])}</span> ${tags}</div>
         <div class="sub">${esc(c[TYPE])}${c[SIZE] ? " · " + esc(c[SIZE]) : ""} · ${year(c)}, ${esc(SETS[c[SET]])}</div>
-        <div class="chips">${p[3].length ? `<span class="sub">${other === 0 ? "Its edge:" : "This card's edge:"}</span>` : ""}${p[3].map(r => `<span class="chip">${symbols(REASONS[r].replace(/~/g, "it"))}</span>`).join("")}${
+        <div class="chips">${p[3].length ? `<span class="sub">${o === 0 ? "Its edge:" : "This card's edge:"}</span>` : ""}${p[3].map(r => `<span class="chip">${symbols(REASONS[r].replace(/~/g, "it"))}</span>`).join("")}${
           (p[4] || []).map(t => typeof t === "number"
             ? `<span class="chip give">but ${symbols(REASONS[t])}</span>`
             : `<span class="chip">${esc(t)}</span>`).join("")}${
@@ -426,14 +428,14 @@ function cardView(i) {
   const same = twinsOf(i).filter(j => !gone(j)).filter(j => CARDS[j][TYPE] === c[TYPE] || (!opts.sameTypes && !paired.has(j))).map(j => [j, j, isShiftTwin(i, j) ? 3 : 1, [], [isShiftTwin(i, j) ? "identical apart from colour" : CARDS[j][TYPE] === c[TYPE] ? "identical in every way but name"
     : subtype(CARDS[j][TYPE]) + " instead of " + subtype(c[TYPE])]]);
   const nearUps = nearlyBetter[i].filter(allowed), nearDowns = nearlyWorse[i].filter(allowed);
+  const similar = nearUps.concat(nearDowns), otherEnd = p => p[0] === i ? 1 : 0;
   const side = sideRows(i);
   const body = ups.length + downs.length + same.length + nearUps.length + nearDowns.length + side.length ? [
     section("creptBy", "up", "Powercrept by", "Better cards printed after this one. The chips say what the newer card has over this one.", creptBy, 0),
     section("creeps", "down", "Powercreeps", "Older cards this one outclasses. The chips say what this card has over the older one.", creeps, 1),
     section("outclassed", "up", "Already outclassed by", "Better cards that existed before this one was printed.", outclassed, 0),
     section("weaker", "down", "Later, weaker versions", "Cards printed afterwards that this one still beats.", weaker, 1),
-    section("nearUps", "close", "Close calls: nearly better", "Cards that beat this one except for a single concession, shown in amber: one point of power or toughness, one missing keyword, or one extra line that is or may be a drawback.", nearUps, 0),
-    section("nearDowns", "close", "Close calls: nearly worse", "Cards this one beats except for a single concession, shown in amber.", nearDowns, 1),
+    section("similar", "close", "Similar", "Cards that would be strictly better or worse than this one but for a single difference, shown in amber: one point of power or toughness, one missing keyword, or one extra line that is or may be a drawback. The chips say what each side has.", similar, otherEnd),
     section("sides", "side", "Sidegrades", "Cards that do the same job, each ahead of the other in one way. Which is better depends on the deck.", side, 0),
     section("same", "same", "Functionally identical", "Same cost, same stats, same rules text. Only the name, and sometimes the creature type, differs. With \u201cCompare across colours\u201d on, this also lists cards that are the same in another colour.", same, 0),
   ].join("") : `<div class="empty">No strictly better or worse cards found for ${esc(c[NAME])} with these settings.<br>
@@ -447,8 +449,7 @@ function cardView(i) {
         <button data-jump="creptBy outclassed" ${ups.length ? "" : "disabled"}><b style="color:var(--up)">${ups.length}</b><small>better cards</small></button>
         <button data-jump="creeps weaker" ${downs.length ? "" : "disabled"}><b style="color:var(--down)">${downs.length}</b><small>worse cards</small></button>
         <button data-jump="same" ${same.length ? "" : "disabled"}><b style="color:var(--same)">${same.length}</b><small>identical</small></button>
-        <button data-jump="nearUps" ${nearUps.length ? "" : "disabled"}><b style="color:var(--close)">${nearUps.length}</b><small>nearly better</small></button>
-        <button data-jump="nearDowns" ${nearDowns.length ? "" : "disabled"}><b style="color:var(--close)">${nearDowns.length}</b><small>nearly worse</small></button>
+        <button data-jump="similar" ${similar.length ? "" : "disabled"}><b style="color:var(--close)">${similar.length}</b><small>similar</small></button>
         <button data-jump="sides" ${side.length ? "" : "disabled"}><b style="color:var(--side)">${side.length}</b><small>sidegrades</small></button>
       </div>
       <div class="meta">First printed ${c[DATE]} in ${esc(SETS[c[SET]])}.<br>
@@ -566,7 +567,7 @@ function deckView() {
   if (!deck.list.length) {
     app.innerHTML = `<h1>deck check</h1>
       <p class="lead">Paste a Commander decklist to step through it card by card and see what could replace each card:
-        strict upgrades, close calls and downgrades. Suggestions are limited to Commander-legal cards inside
+        strict upgrades, similar cards and downgrades. Suggestions are limited to Commander-legal cards inside
         your deck's colour identity that aren't already in the list.</p>
       ${deck.unknown.length ? `<div class="empty">None of those ${deck.unknown.length} lines matched a card I have data for.</div>` : ""}
       ${deckForm(true)}`;
@@ -591,7 +592,7 @@ function deckView() {
   const badge = (n, cls, word) => n ? `<span class="b ${cls}" title="${n} ${word}">${n}</span>` : "";
   const listHtml = visible.map((d, k) => `<button class="pick ${k === deck.sel ? "on" : ""}" data-pick="${k}">
       <span class="nm">${esc(CARDS[d.i][NAME])}${deck.qty.get(d.i) > 1 ? ` <span class="muted">×${deck.qty.get(d.i)}</span>` : ""}</span>
-      ${badge(d.ups.length, "up", "upgrades")}${badge(d.nearUps.length, "close", "close calls")}${badge(d.downs.length + d.nearDowns.length, "down", "downgrades")}
+      ${badge(d.ups.length, "up", "upgrades")}${badge(d.nearUps.length, "close", "similar cards")}${badge(d.downs.length + d.nearDowns.length, "down", "downgrades")}
     </button>`).join("");
   const identity = "WUBRG".split("").filter(ch => ident.has(ch)).map(ch => `{${ch}}`).join("") || "{C}";
   let detail = `<div class="empty">No cards in this deck have upgrades with these settings.</div>`;
@@ -612,10 +613,9 @@ function deckView() {
       </div>
       ${any ? [
         section("dUps", "up", "Upgrades", "Strictly better cards you could run instead.", cur.ups, 0),
-        section("dNearUps", "close", "Close calls: nearly better", "Better except for a single concession, shown in amber.", cur.nearUps, 0),
+        section("dSimilar", "close", "Similar", "Would be strictly better or worse but for a single difference, shown in amber. The chips say what each side has.", cur.nearUps.concat(cur.nearDowns), p => p[0] === cur.i ? 1 : 0),
         section("dSame", "same", "Straight swaps", "Functionally identical cards.", cur.same, 0),
         section("dDowns", "down", "Downgrades", "Strictly worse cards. This one already beats them.", cur.downs, 1),
-        section("dNearDowns", "close", "Close calls: nearly worse", "Cards this one beats except for a single concession.", cur.nearDowns, 1),
         section("dSides", "side", "Sidegrades", "Same job, each ahead of the other in one way.", cur.sides, 0),
       ].join("") : `<div class="empty">Nothing lines up with ${esc(c[NAME])} inside this deck's colours.</div>`}`;
   }
@@ -624,7 +624,7 @@ function deckView() {
   app.innerHTML = `<h1>deck check</h1>
     <p class="muted" style="margin:0 0 14px">${total} cards recognised${total > deck.list.length ? ` (${deck.list.length} different)` : ""} · colour identity ${symbols(identity)} ·
       <b style="color:var(--up)">${info.filter(d => d.ups.length).length}</b> have a strict upgrade,
-      <b style="color:var(--close)">${info.filter(d => !d.ups.length && d.nearUps.length).length}</b> more have only a close call.
+      <b style="color:var(--close)">${info.filter(d => !d.ups.length && d.nearUps.length).length}</b> more have only similar cards.
       Suggestions are Commander-legal, inside that identity, and not already in the deck.</p>
     ${deck.unknown.length ? `<details class="deckform"><summary>${deck.unknown.length} ${deck.unknown.length === 1 ? "line" : "lines"} not recognised</summary>
       <p class="muted">Usually a typo, or a card that isn't legal in Vintage or Commander (Un-sets, digital-only cards).</p>
@@ -745,7 +745,7 @@ function unbeatenView() {
     </div>`;
   app.innerHTML = `<h1>unbeaten cards</h1>
     <p class="muted" style="max-width:680px">Every card that has no strictly better card and no functionally identical twin,
-      under the settings below. Close calls don't count as beating a card.
+      under the settings below. Similar cards don't count as beating a card.
       Showing <b style="color:var(--text)">${list.length.toLocaleString()}</b> of ${all.length.toLocaleString()} unbeaten cards.</p>
     ${filters}
     ${optionsBar(sortPick, false)}
@@ -759,7 +759,7 @@ const chartsState = { mode: "count" };
 // Fixed order: a category keeps its colour whatever the filters do.
 const SERIES = [
   { key: "creeps", color: "var(--s1)", label: "Powercreeps an older card", note: "Strictly better than at least one card printed before it." },
-  { key: "near", color: "var(--s2)", label: "Close call on an older card", note: "Nearly better than an older card, with one concession, and not a strict upgrade on any." },
+  { key: "near", color: "var(--s2)", label: "Similar to an older card", note: "Would be strictly better than an older card but for one difference, and isn't a strict upgrade on any." },
   { key: "later", color: "var(--s3)", label: "Since powercrept", note: "A strictly better card has been printed after it. Recent years have had less time for that." },
   { key: "arrival", color: "var(--s4)", label: "Outclassed on arrival", note: "A strictly better card already existed, or came out alongside it." },
   { key: "reprint", color: "var(--s5)", label: "Functional reprint", note: "Identical to an older card in everything but name." },
@@ -1073,7 +1073,7 @@ const saveMap = () => { try { localStorage.setItem("powercreep-map", JSON.string
 // Up to three steps the map stays readable at 160 cards; past that it's for fun, so it gets more room.
 const mapMax = () => mapState.depth <= 3 ? 160 : 8000;
 // What each kind of link says, from the better card and from the worse one, and its colour.
-const MAP_WORDS = { strict: ["better than", "worse than", "var(--up)"], close: ["nearly better than", "nearly worse than", "var(--close)"],
+const MAP_WORDS = { strict: ["better than", "worse than", "var(--up)"], close: ["similar to", "similar to", "var(--close)"],
   side: ["sidegrade with", "sidegrade with", "var(--side)"], same: ["identical to", "identical to", "var(--same)"] };
 // The card under the mouse, shown beside the pointer.
 const peek = document.createElement("div");
@@ -1108,7 +1108,7 @@ function mapView(centre) {
 `;
   // The legend doubles as the switches: each kind of link has its checkbox beside its line.
   const legend = extra => `<div class="legend maplegend">${[
-      ["strict", "strictly better (arrow points at the better card)"], ["close", "close call (arrow points at the nearly better card)"],
+      ["strict", "strictly better (arrow points at the better card)"], ["close", "similar (arrow points at the card with the edge)"],
       ["side", "sidegrade"], ["same", "identical"]]
     .map(([k, label]) => `<label><input type="checkbox" data-mapopt="${k}" ${mapState[k] ? "checked" : ""}><i class="${k}"></i>${label}</label>`).join("")}${extra}</div>`;
   const head = `<h1>map</h1>`;
