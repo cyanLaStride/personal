@@ -311,7 +311,7 @@ const twinsOf = i => opts.shift ? twins[i].concat(shiftTwins[i]) : twins[i];
 const isShiftTwin = (i, j) => shiftTwins[i].includes(j);
 
 // Every checkbox starts on except "shared types only" (user's choice, 2026-11-21).
-const opts = { likely: true, shift: true, sameTypes: false, generous: true, noUB: true, mvOnly: false, sort: "close",
+const opts = { shift: true, sameTypes: false, generous: true, noUB: true, mvOnly: false, sort: "close",
   ubSort: "mv", ubColours: "", ubColourMode: "exact", ubMV: "", v: 2 };
 try {
   const saved = JSON.parse(localStorage.getItem("powercreep-opts") || "{}");
@@ -330,7 +330,7 @@ for (const p of PAIRS) if (p[2] & 64) { mvKeys.add(p[0] + "," + p[1]); mvKeys.ad
 // With "no Universes Beyond" on, those cards drop out of every list and comparison.
 const UB = 10;
 const gone = i => opts.noUB && CARDS[i][UB] === 1;
-const allowed = p => !gone(p[0]) && !gone(p[1]) && (opts.likely || (p[2] & 1)) && (opts.shift || !(p[2] & 2)) && (!opts.sameTypes || !(p[2] & 4))
+const allowed = p => !gone(p[0]) && !gone(p[1]) && (opts.shift || !(p[2] & 2)) && (!opts.sameTypes || !(p[2] & 4))
   && (p[2] & 32 ? opts.generous : !(opts.generous && generousKeys.has(p[0] + "," + p[1])))
   && (p[2] & 64 ? opts.mvOnly : !(opts.mvOnly && mvKeys.has(p[0] + "," + p[1])));
 
@@ -349,8 +349,6 @@ const image = (c, size) => c[ID]
 
 function optionsBar(lead = "", sort = true) {
   return `<div class="options">${lead}
-    <label title="Pairs where the better card has extra rules text that looks like pure upside, but can't be proven so.">
-      <input type="checkbox" data-opt="likely" ${opts.likely ? "checked" : ""}> Include likely matches</label>
     <label title="Compare cards across colours: same amount of mana, different colour.">
       <input type="checkbox" data-opt="shift" ${opts.shift ? "checked" : ""}> Compare across colours</label>
     <label title="Only show pairs where the better card has every creature type the worse one has.">
@@ -386,8 +384,7 @@ const PAGE = 40;
 function rows(list, other, limit) {
   return list.slice(0, limit).map(p => {
     const o = sideOf(other, p), i = p[o], c = CARDS[i];
-    const tags = (p[2] & 1 ? "" : `<span class="tag" title="Extra text looks like upside, unverified">likely</span>`)
-               + (p[2] & 2 ? `<span class="tag" title="Only holds if you ignore colour">colour-shifted</span>` : "")
+    const tags = (p[2] & 2 ? `<span class="tag" title="Only holds if you ignore colour">colour-shifted</span>` : "")
                + (p[2] & 16 ? `<span class="tag" title="Each card is ahead of the other in one way">sidegrade</span>` : "")
                + (p[2] & 64 ? `<span class="tag" title="Only holds if coloured mana counts as generic">mana value only</span>` : "");
     return `<a class="row" href="${link(i)}">
