@@ -311,7 +311,7 @@ const twinsOf = i => opts.shift ? twins[i].concat(shiftTwins[i]) : twins[i];
 const isShiftTwin = (i, j) => shiftTwins[i].includes(j);
 
 // Every checkbox starts on except "shared types only" (user's choice, 2026-11-21).
-const opts = { likely: true, shift: true, sameTypes: false, generous: true, noUB: true, sort: "close",
+const opts = { likely: true, shift: true, sameTypes: false, generous: true, noUB: true, mvOnly: false, sort: "close",
   ubSort: "mv", ubColours: "", ubColourMode: "exact", ubMV: "", v: 2 };
 try {
   const saved = JSON.parse(localStorage.getItem("powercreep-opts") || "{}");
@@ -323,11 +323,16 @@ const saveOpts = () => { try { localStorage.setItem("powercreep-opts", JSON.stri
 // Pairs flagged 32 only hold in generous mode, and replace any weaker version of the same pair.
 const generousKeys = new Set();
 for (const p of PAIRS) if (p[2] & 32) { generousKeys.add(p[0] + "," + p[1]); generousKeys.add(p[1] + "," + p[0]); }
+// Pairs flagged 64 only hold when coloured mana counts as generic ({R}{R} the same as {2}); like
+// generous pairs, they replace any weaker version of the same pair while that box is on.
+const mvKeys = new Set();
+for (const p of PAIRS) if (p[2] & 64) { mvKeys.add(p[0] + "," + p[1]); mvKeys.add(p[1] + "," + p[0]); }
 // With "no Universes Beyond" on, those cards drop out of every list and comparison.
 const UB = 10;
 const gone = i => opts.noUB && CARDS[i][UB] === 1;
 const allowed = p => !gone(p[0]) && !gone(p[1]) && (opts.likely || (p[2] & 1)) && (opts.shift || !(p[2] & 2)) && (!opts.sameTypes || !(p[2] & 4))
-  && (p[2] & 32 ? opts.generous : !(opts.generous && generousKeys.has(p[0] + "," + p[1])));
+  && (p[2] & 32 ? opts.generous : !(opts.generous && generousKeys.has(p[0] + "," + p[1])))
+  && (p[2] & 64 ? opts.mvOnly : !(opts.mvOnly && mvKeys.has(p[0] + "," + p[1])));
 
 const esc = s => s.replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
 const symbols = s => esc(s).replace(/\{([^}]+)\}/g, (m, sym) => {
@@ -352,6 +357,8 @@ function optionsBar(lead = "", sort = true) {
       <input type="checkbox" data-opt="sameTypes" ${opts.sameTypes ? "checked" : ""}> Shared types only</label>
     <label title="Don't count it against a card when it hands an opponent life, cards, tokens or a land.">
       <input type="checkbox" data-opt="generous" ${opts.generous ? "checked" : ""}> Generous</label>
+    <label title="Count coloured mana as generic, so {R}{R} costs the same as {2}: only mana value matters, not colour or how many coloured symbols a card needs.">
+      <input type="checkbox" data-opt="mvOnly" ${opts.mvOnly ? "checked" : ""}> Mana value only</label>
     <label title="Hide Universes Beyond cards, and other crossovers like the Dungeons &amp; Dragons sets, as if they were never printed.">
       <input type="checkbox" data-opt="noUB" ${opts.noUB ? "checked" : ""}> No Universes Beyond</label>
     ${sort ? `<span class="spacer"></span>
@@ -378,7 +385,8 @@ function rows(list, other, limit) {
   return list.slice(0, limit).map(p => {
     const i = p[other], c = CARDS[i];
     const tags = (p[2] & 1 ? "" : `<span class="tag" title="Extra text looks like upside, unverified">likely</span>`)
-               + (p[2] & 2 ? `<span class="tag" title="Only holds if you ignore colour">colour-shifted</span>` : "");
+               + (p[2] & 2 ? `<span class="tag" title="Only holds if you ignore colour">colour-shifted</span>` : "")
+               + (p[2] & 64 ? `<span class="tag" title="Only holds if coloured mana counts as generic">mana value only</span>` : "");
     return `<a class="row" href="${link(i)}">
       ${image(c, "normal")}
       <div>
