@@ -434,8 +434,8 @@ function cardView(i) {
   const similar = same.concat(nearUps, nearDowns, side), otherEnd = p => p[0] === i ? 1 : 0;
   const body = ups.length + downs.length + same.length + nearUps.length + nearDowns.length + side.length ? [
     section("creptBy", "up", "Powercrept by", "Better cards printed after this one. The chips say what the newer card has over this one.", creptBy, 0),
-    section("creeps", "down", "Powercreeps", "Older cards this one outclasses. The chips say what this card has over the older one.", creeps, 1),
     section("outclassed", "up", "Already outclassed by", "Better cards that existed before this one was printed.", outclassed, 0),
+    section("creeps", "down", "Powercreeps", "Older cards this one outclasses. The chips say what this card has over the older one.", creeps, 1),
     section("weaker", "down", "Later, weaker versions", "Cards printed afterwards that this one still beats.", weaker, 1),
     section("similar", "close", "Similar", "Cards that are functionally identical to this one, that would be strictly better or worse but for a single difference (one point of power or toughness, one missing keyword, or one extra line that is or may be a drawback), or that do the same job with each card ahead in one way. The chips say what each side has.", similar, otherEnd),
   ].join("") : `<div class="empty">No strictly better or worse cards found for ${esc(c[NAME])} with these settings.<br>
