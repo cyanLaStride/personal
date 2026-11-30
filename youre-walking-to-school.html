@@ -7,13 +7,24 @@
     <!-- css  -->
     <link rel="stylesheet" href="style.css">
     
+    <style>
+        #game { display: block; width: 100%; max-width: 900px; height: 75vh; box-sizing: border-box; border: 3px solid #008282; }
+        /* on desktop, the game takes whatever height is left so the links below it stay on screen */
+        @media (min-width: 576px) {
+            body { display: flex; flex-direction: column; height: calc(100vh - 4vw); }
+            body > * { flex: none; }
+            h1, h2 { margin-top: 0; }
+            #game { flex: 1 1 0; min-height: 260px; }
+        }
+    </style>
 </head>
 <body>
     <h1><a href="index.html" style="color: #008282;" class="topTitle"><img src="LaStrideSymbol.png" style="height:54px;">cyanLaStride</a></h1>
     <h2>You're walking to school</h2>
-  This is a Twine game I made for a university course. The game is about making a Twine game for a university course. There are four endings. Enjoy! <br>
-    <br>
-    <a href="index.html">Back</a><br>
-    <br>
-    <iframe height="500" width=75% src="DanielVidbergTwineStoryFinal.html"><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br>
+  <div>This is a Twine game I made for a university course. The game is about making a Twine game for a university course. There are four endings. Enjoy!<br><br></div>
+    <iframe id="game" src="DanielVidbergTwineStoryFinal.html" title="You're walking to school"></iframe>
+    <div><br>
+    <a href="DanielVidbergTwineStoryFinal.html" onclick="var g=document.getElementById('game').contentWindow;try{g.sessionStorage.clear();}catch(e){}g.location.reload();return false;">Restart</a>&nbsp;&nbsp;
+    <a href="DanielVidbergTwineStoryFinal.html" target="_blank">Play full screen</a><br>
+    <a href="index.html">Back</a></div>
 </body>
