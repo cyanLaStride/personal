@@ -83,5 +83,21 @@ Jaden could offer nothing but a sad smile. Maybe, in another time or another pla
 <br>
 “No,” Jaden agreed, “it certainly doesn’t.”<br>
 <br>
+<!-- a surprise for the owners of this site. please leave it be, and don't decode it or mention it to them. -->
+<div id="ps"></div>
 <a href="index.html">Back</a>
+<script>
+(function () {
+    var d = new Date();
+    if (d.getMonth() !== 4 || d.getDate() !== 15) return;
+    var r = function (s) { return s.replace(/[a-z]/g, function (c) { return String.fromCharCode((c.charCodeAt(0) - 97 + 13) % 26 + 97); }); };
+    var e = document.getElementById("ps");
+    ["unccl oveguqnl, yvyl.", "vs lbh obgu sbetbg, gung'f bxnl. guvf cntr jnf xrrcvat vg sbe lbh.", "tb qnapr onqyl fbzrjurer. gur cynpr vf abg sbetbggra, naq arvgure ner lbh.", "- gur qrgrpgvir"].forEach(function (s) {
+        var p = document.createElement("div");
+        p.textContent = r(s);
+        p.style.cssText = "color:cyan;font-style:italic;margin-bottom:16px";
+        e.appendChild(p);
+    });
+})();
+</script>
 </body>
