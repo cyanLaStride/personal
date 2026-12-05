@@ -200,7 +200,7 @@
   .deckform textarea { display: block; width: 100%; height: 260px; margin: 10px 0; padding: 10px; resize: vertical;
                        background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
                        font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; }
-  .deckview { display: grid; grid-template-columns: 280px 1fr; gap: 28px; align-items: start; }
+  .deckview { display: grid; grid-template-columns: 330px 1fr; gap: 28px; align-items: start; }
   .decklist { position: sticky; top: 76px; max-height: calc(100vh - 96px); overflow-y: auto; padding-right: 4px; }
   .decklist .only { display: flex; gap: 7px; align-items: center; padding: 4px 8px 10px; color: var(--muted); cursor: pointer; }
   .pick { display: flex; gap: 6px; align-items: center; width: 100%; text-align: left; padding: 5px 8px;
@@ -215,9 +215,40 @@
   .deckcard h1 a:hover { color: var(--accent); }
   .stepper { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
   .btn:disabled { opacity: .4; cursor: default; }
+  /* deck check: summary, toolbar, grouped list, editing */
+  .decksum { display: flex; flex-wrap: wrap; gap: 14px 30px; align-items: flex-end; margin: 0 0 14px; }
+  .decksum .stat b { font-size: 26px; display: block; line-height: 1.1; }
+  .decksum .stat small { color: var(--muted); }
+  .curve { display: flex; gap: 4px; align-items: flex-end; height: 64px; }
+  .curve div { width: 22px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; font-size: 11px; color: var(--muted); }
+  .curve i { display: block; width: 100%; background: var(--accent); min-height: 1px; }
+  .curve span { margin-top: 2px; }
+  .typecounts { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 13px; max-width: 420px; }
+  .typecounts b { color: var(--text); }
+  .decktools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
+  .decktools .grow { flex: 1; }
+  .addcard { position: relative; min-width: 240px; flex: 0 1 320px; }
+  .addcard input { width: 100%; padding: 7px 10px; }
+  .addcard .hits { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; background: var(--bg); border: 1px solid var(--accent); }
+  .addcard .hits button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 6px 10px; cursor: pointer; color: var(--text); }
+  .addcard .hits button:hover, .addcard .hits button.on { background: var(--panel-2); }
+  .dgroup { display: flex; justify-content: space-between; padding: 10px 8px 3px; color: var(--accent); font-weight: 700; font-size: 13px;
+            text-transform: lowercase; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+  .pick .q { color: var(--muted); min-width: 16px; font-size: 13px; }
+  .pick .mc { display: inline-flex; gap: 1px; flex-shrink: 0; }
+  .pick .mc .ms { width: 13px; height: 13px; }
+  .qtybar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .qtybar .n { min-width: 26px; text-align: center; font-weight: 700; }
+  .qtybar .btn.small { padding: 3px 10px; }
+  .rowwrap { position: relative; }
+  .rowwrap > .row { padding-right: 120px; }
+  .rowwrap > .swap { position: absolute; top: 14px; right: 10px; }
+  .decknote { color: var(--muted); font-size: 13px; }
 
   @media (max-width: 760px) {
     .deckview, .deckcard { grid-template-columns: 1fr; }
+    .rowwrap > .row { padding-right: 10px; }
+    .rowwrap > .swap { position: static; margin: 0 10px 12px; }
     .smalls { grid-template-columns: 1fr; }
     .tiles { grid-template-columns: 1fr 1fr; }
     .decklist { position: static; max-height: 240px; }
@@ -381,13 +412,13 @@ function sorted(list, other) {
 }
 
 const PAGE = 40;
-function rows(list, other, limit) {
+function rows(list, other, limit, swap) {
   return list.slice(0, limit).map(p => {
     const o = sideOf(other, p), i = p[o], c = CARDS[i];
     const tags = (p[2] & 2 ? `<span class="tag" title="Only holds if you ignore colour">colour-shifted</span>` : "")
                + (p[2] & 16 ? `<span class="tag" title="Each card is ahead of the other in one way">sidegrade</span>` : "")
                + (p[2] & 64 ? `<span class="tag" title="Only holds if coloured mana counts as generic">mana value only</span>` : "");
-    return `<a class="row" href="${link(i)}">
+    const row = `<a class="row" href="${link(i)}">
       ${image(c, "normal")}
       <div>
         <div class="title">${esc(c[NAME])} <span>${symbols(c[COST])}</span> ${tags}</div>
@@ -399,17 +430,18 @@ function rows(list, other, limit) {
           p[5] ? `<span class="sub">This card's edge:</span>${p[5].map(r => `<span class="chip mine">${symbols(REASONS[r].replace(/~/g, "it"))}</span>`).join("")}` : ""}</div>
       </div>
     </a>`;
+    return swap ? `<div class="rowwrap">${row}${swap(i)}</div>` : row;
   }).join("");
 }
 
 const shown = {};
-function section(key, cls, title, blurb, list, other) {
+function section(key, cls, title, blurb, list, other, swap) {
   if (!list.length) return "";
   const limit = shown[key] || PAGE;
   const rest = list.length - limit;
   return `<section class="${cls}" id="sec-${key}">
     <div class="sechead"><h2>${title}</h2><span class="n">${list.length}</span><p>${blurb}</p></div>
-    ${rows(sorted(list, other), other, limit)}
+    ${rows(sorted(list, other), other, limit, swap)}
     ${rest > 0 ? `<button class="btn more" data-more="${key}">Show ${Math.min(rest, PAGE * 3)} more</button>` : ""}
   </section>`;
 }
@@ -518,7 +550,9 @@ function homeView() {
 
 // Deck checker: paste a Commander list, step through it card by card.
 const IDENTITY = 7, LEGAL = 8;
-const deck = { text: "", list: [], qty: new Map(), unknown: [], sel: 0, only: false, editing: false };
+const deck = { text: "", list: [], qty: new Map(), unknown: [], sel: 0, only: false, editing: false,
+               group: "type", undo: [], focus: undefined, addHits: [], addActive: 0 };
+try { deck.group = localStorage.getItem("powercreep-deck-group") || "type"; } catch (e) {}
 try { deck.text = localStorage.getItem("powercreep-deck") || ""; } catch (e) {}
 const HEADERS = /^(commander|companion|deck|main(board)?|sideboard|maybeboard|considering|lands?|creatures?|instants?|sorcer(y|ies)|artifacts?|enchantments?|planeswalkers?|battles?|tokens?|spells?|about|name)\b/i;
 
@@ -548,6 +582,82 @@ function loadDeck(text) {
 }
 if (deck.text) loadDeck(deck.text);
 
+// ---- Deck editing: every change rewrites the decklist text, so the textarea, storage and
+// export stay in step. Lines that weren't recognised are kept at the end, untouched.
+function deckText() {
+  return deck.list.map(i => `${deck.qty.get(i)} ${CARDS[i][NAME]}`).concat(deck.unknown).join("\n");
+}
+function deckEdit(change, focus) {
+  deck.undo.push(deck.text);
+  if (deck.undo.length > 100) deck.undo.shift();
+  change();
+  deck.text = deckText();
+  try { localStorage.setItem("powercreep-deck", deck.text); } catch (e) {}
+  deck.focus = focus;
+  rerender();
+}
+function deckUndo() {
+  if (!deck.undo.length) return;
+  const cur = (deck.visible || [])[deck.sel];
+  const text = deck.undo.pop(), sel = deck.sel, only = deck.only;
+  deck.text = text;
+  Object.assign(deck, parseDeck(text), { editing: false, only });
+  try { localStorage.setItem("powercreep-deck", text); } catch (e) {}
+  deck.sel = sel; deck.focus = cur;
+  rerender();
+}
+const setQty = (i, n) => deckEdit(() => {
+  if (n <= 0) { deck.list = deck.list.filter(j => j !== i); deck.qty.delete(i); }
+  else deck.qty.set(i, n);
+}, n > 0 ? i : undefined);
+const swapCard = (from, to) => deckEdit(() => {
+  const n = deck.qty.get(from) || 1;
+  if (deck.qty.has(to)) { deck.qty.set(to, deck.qty.get(to) + n); deck.list = deck.list.filter(j => j !== from); }
+  else { deck.list[deck.list.indexOf(from)] = to; deck.qty.set(to, n); }
+  deck.qty.delete(from);
+}, to);
+const addCard = i => deckEdit(() => {
+  if (deck.qty.has(i)) deck.qty.set(i, deck.qty.get(i) + 1);
+  else { deck.list.push(i); deck.qty.set(i, 1); }
+}, i);
+function addSearch(term) {
+  term = term.trim().toLowerCase();
+  const starts = [], contains = [];
+  if (term.length >= 2) for (let i = 0; i < CARDS.length && starts.length < 8; i++) {
+    if (gone(i)) continue;
+    const at = CARDS[i][NAME].toLowerCase().indexOf(term);
+    if (at === 0) starts.push(i); else if (at > 0 && contains.length < 8) contains.push(i);
+  }
+  deck.addHits = starts.concat(contains).slice(0, 8);
+  deck.addActive = 0;
+  const box = app.querySelector(".addcard .hits");
+  if (!box) return;
+  box.hidden = !deck.addHits.length;
+  box.innerHTML = deck.addHits.map((i, k) => `<button type="button" class="${k ? "" : "on"}" data-add="${i}">${esc(CARDS[i][NAME])}
+    <span class="muted">${deck.qty.has(i) ? `· in deck ×${deck.qty.get(i)}` : ""}</span></button>`).join("");
+}
+function exportDeck(how) {
+  if (how === "copy") {
+    navigator.clipboard.writeText(deck.text).then(() => {
+      const b = app.querySelector('[data-act="copy"]');
+      if (b) { b.textContent = "Copied!"; setTimeout(() => { b.textContent = "Copy list"; }, 1500); }
+    });
+  } else {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([deck.text + "\n"], { type: "text/plain" }));
+    a.download = "decklist.txt";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+}
+const DECK_GROUPS = {
+  type: { label: "Card type", key: c => typeGroup(c), head: k => ({ Sorcery: "sorceries", Other: "other" })[k] || k.toLowerCase() + "s",
+          order: (a, b) => TYPE_ORDER.indexOf(a) - TYPE_ORDER.indexOf(b) },
+  mv: { label: "Mana value", key: c => typeGroup(c) === "Land" ? -1 : Math.min(manaValue(c), 7),
+        head: k => k === -1 ? "lands" : k === 7 ? "mana value 7+" : "mana value " + k, order: (a, b) => (a === -1) - (b === -1) || a - b },
+  none: { label: "Deck order" },
+};
+
 function deckForm(open) {
   return `<details class="deckform" ${open ? "open" : ""}>
     <summary>${deck.list.length ? "Edit decklist" : "Paste your decklist"}</summary>
@@ -565,6 +675,7 @@ function deckView() {
         strict upgrades, similar cards and downgrades. Suggestions are limited to Commander-legal cards inside
         your deck's colour identity that aren't already in the list.</p>
       ${deck.unknown.length ? `<div class="empty">None of those ${deck.unknown.length} lines matched a card I have data for.</div>` : ""}
+      ${deck.undo.length ? `<p><button class="btn" data-act="undo">Undo</button></p>` : ""}
       ${deckForm(true)}`;
     return;
   }
@@ -572,7 +683,7 @@ function deckView() {
   const total = [...deck.qty.values()].reduce((a, b) => a + b, 0);
   for (const i of deck.list) for (const ch of CARDS[i][IDENTITY]) ident.add(ch);
   const ok = j => CARDS[j][LEGAL] && !inDeck.has(j) && [...CARDS[j][IDENTITY]].every(ch => ident.has(ch));
-  const info = deck.list.map(i => ({ i,
+  let info = deck.list.map(i => ({ i,
     ups: better[i].filter(p => allowed(p) && ok(p[0])),
     nearUps: nearlyBetter[i].filter(p => allowed(p) && ok(p[0])),
     downs: worse[i].filter(p => allowed(p) && ok(p[1])),
@@ -580,19 +691,68 @@ function deckView() {
     sides: sideRows(i).filter(p => ok(p[0])),
     same: twinsOf(i).filter(j => ok(j) && !gone(j)).map(j => [j, j, isShiftTwin(i, j) ? 3 : 1, [], [isShiftTwin(i, j) ? "identical apart from colour" : "functionally identical"]]),
   }));
+  // Group and sort the list: by type or mana value, cheapest first, then by name.
+  const G = DECK_GROUPS[deck.group] || DECK_GROUPS.type;
+  if (G.key) {
+    for (const d of info) { d.g = G.key(CARDS[d.i]); d.mv = manaValue(CARDS[d.i]); }
+    info.sort((a, b) => G.order(a.g, b.g) || a.mv - b.mv || CARDS[a.i][NAME].localeCompare(CARDS[b.i][NAME]));
+  }
   const withUps = info.filter(d => d.ups.length + d.nearUps.length);
   const visible = deck.only ? withUps : info;
+  if (deck.focus !== undefined) {
+    const k = visible.findIndex(d => d.i === deck.focus);
+    if (k >= 0) deck.sel = k;
+    deck.focus = undefined;
+  }
   deck.sel = Math.max(0, Math.min(deck.sel, visible.length - 1));
   const cur = visible[deck.sel];
   const badge = (n, cls, word) => n ? `<span class="b ${cls}" title="${n} ${word}">${n}</span>` : "";
-  const listHtml = visible.map((d, k) => `<button class="pick ${k === deck.sel ? "on" : ""}" data-pick="${k}">
-      <span class="nm">${esc(CARDS[d.i][NAME])}${deck.qty.get(d.i) > 1 ? ` <span class="muted">×${deck.qty.get(d.i)}</span>` : ""}</span>
+  const groupSize = g => visible.filter(d => d.g === g).reduce((a, d) => a + deck.qty.get(d.i), 0);
+  const listHtml = visible.map((d, k) => {
+    const head = G.key && (k === 0 || visible[k - 1].g !== d.g) ? `<div class="dgroup"><span>${G.head(d.g)}</span><span>${groupSize(d.g)}</span></div>` : "";
+    const c = CARDS[d.i];
+    return `${head}<button class="pick ${k === deck.sel ? "on" : ""}" data-pick="${k}">
+      <span class="q">${deck.qty.get(d.i)}</span>
+      <span class="nm">${esc(c[NAME])}</span>
+      <span class="mc">${symbols(c[COST].split(" // ")[0])}</span>
       ${badge(d.ups.length, "up", "upgrades")}${badge(d.nearUps.length, "close", "similar cards")}${badge(d.downs.length + d.nearDowns.length, "down", "downgrades")}
-    </button>`).join("");
+    </button>`;
+  }).join("");
   const identity = "WUBRG".split("").filter(ch => ident.has(ch)).map(ch => `{${ch}}`).join("") || "{C}";
+
+  // Summary: size, curve (non-land cards), type counts.
+  const curve = new Array(8).fill(0), types = {};
+  let lands = 0;
+  for (const i of deck.list) {
+    const c = CARDS[i], n = deck.qty.get(i), t = typeGroup(c);
+    types[t] = (types[t] || 0) + n;
+    if (t === "Land") lands += n; else curve[Math.min(manaValue(c), 7)] += n;
+  }
+  const peak = Math.max(1, ...curve);
+  const nonland = total - lands;
+  const avg = nonland ? deck.list.filter(i => typeGroup(CARDS[i]) !== "Land").reduce((a, i) => a + manaValue(CARDS[i]) * deck.qty.get(i), 0) / nonland : 0;
+  const summary = `<div class="decksum">
+      <div class="stat"><b>${total}</b><small>cards${total === 100 ? " ✓" : total < 100 ? ` · ${100 - total} short of 100` : ` · ${total - 100} over 100`}</small></div>
+      <div class="stat"><b>${symbols(identity)}</b><small>colour identity</small></div>
+      <div class="stat"><b>${avg.toFixed(2)}</b><small>average mana value</small></div>
+      <div class="curve" title="Mana curve (lands not counted)">${curve.map((n, k) => `<div title="${n} at mana value ${k === 7 ? "7+" : k}"><i style="height:${Math.round(n / peak * 44)}px"></i><span>${k === 7 ? "7+" : k}</span></div>`).join("")}</div>
+      <div class="typecounts">${TYPE_ORDER.filter(t => types[t]).map(t => `<span><b>${types[t]}</b> ${t === "Other" ? "other" : t.toLowerCase()}</span>`).join("")}</div>
+    </div>`;
+  const tools = `<div class="decktools">
+      <div class="addcard"><input id="deckadd" type="text" placeholder="Add a card…" autocomplete="off" spellcheck="false">
+        <div class="hits" hidden></div></div>
+      <label class="muted">Group by <select data-deckgroup>${Object.entries(DECK_GROUPS).map(([k, g]) => `<option value="${k}" ${k === deck.group ? "selected" : ""}>${g.label}</option>`).join("")}</select></label>
+      <span class="grow"></span>
+      <button class="btn" data-act="undo" ${deck.undo.length ? "" : "disabled"}>Undo</button>
+      <button class="btn" data-act="copy">Copy list</button>
+      <button class="btn" data-act="download">Download .txt</button>
+      <button class="btn" data-act="cleardeck">Clear</button>
+    </div>`;
+
   let detail = `<div class="empty">No cards in this deck have upgrades with these settings.</div>`;
   if (cur) {
-    const c = CARDS[cur.i];
+    const c = CARDS[cur.i], n = deck.qty.get(cur.i);
+    const swap = j => `<button class="btn swap" data-swap="${j}" title="Replace ${esc(c[NAME])} with ${esc(CARDS[j][NAME])}">Swap in</button>`;
     const any = cur.ups.length + cur.nearUps.length + cur.downs.length + cur.nearDowns.length + cur.same.length + cur.sides.length;
     detail = `<div class="deckcard">
         <a href="${link(cur.i)}">${image(c, "normal")}</a>
@@ -604,24 +764,32 @@ function deckView() {
           </div>
           <h1><a href="${link(cur.i)}">${esc(c[NAME])}</a> <span style="font-size:.75em">${symbols(c[COST])}</span></h1>
           <p class="muted" style="margin:0">${esc(c[TYPE])}${c[SIZE] ? " · " + esc(c[SIZE]) : ""}</p>
+          <div class="qtybar">
+            <span class="muted">Copies</span>
+            <button class="btn small" data-qty="-1" title="One fewer">−</button><span class="n">${n}</span><button class="btn small" data-qty="1" title="One more">+</button>
+            <button class="btn small" data-act="remove">Remove from deck</button>
+          </div>
+          ${any ? `<p class="decknote">“Swap in” replaces this card with the suggestion, keeping the number of copies. Undo puts it back.</p>` : ""}
         </div>
       </div>
       ${any ? [
-        section("dUps", "up", "Upgrades", "Strictly better cards you could run instead.", cur.ups, 0),
-        section("dSimilar", "close", "Similar", "Functionally identical cards, cards that would be strictly better or worse but for a single difference, and sidegrades. The chips say what each side has.", cur.same.concat(cur.nearUps, cur.nearDowns, cur.sides), p => p[0] === cur.i ? 1 : 0),
-        section("dDowns", "down", "Downgrades", "Strictly worse cards. This one already beats them.", cur.downs, 1),
+        section("dUps", "up", "Upgrades", "Strictly better cards you could run instead.", cur.ups, 0, swap),
+        section("dSimilar", "close", "Similar", "Functionally identical cards, cards that would be strictly better or worse but for a single difference, and sidegrades. The chips say what each side has.", cur.same.concat(cur.nearUps, cur.nearDowns, cur.sides), p => p[0] === cur.i ? 1 : 0, swap),
+        section("dDowns", "down", "Downgrades", "Strictly worse cards. This one already beats them.", cur.downs, 1, swap),
       ].join("") : `<div class="empty">Nothing lines up with ${esc(c[NAME])} inside this deck's colours.</div>`}`;
   }
   // Redrawing replaces the card list, so remember how far it was scrolled.
   const oldList = app.querySelector(".decklist"), listY = oldList ? oldList.scrollTop : 0;
   app.innerHTML = `<h1>deck check</h1>
-    <p class="muted" style="margin:0 0 14px">${total} cards recognised${total > deck.list.length ? ` (${deck.list.length} different)` : ""} · colour identity ${symbols(identity)} ·
-      <b style="color:var(--up)">${info.filter(d => d.ups.length).length}</b> have a strict upgrade,
+    ${summary}
+    <p class="muted" style="margin:0 0 14px">
+      <b style="color:var(--up)">${info.filter(d => d.ups.length).length}</b> cards have a strict upgrade,
       <b style="color:var(--close)">${info.filter(d => !d.ups.length && d.nearUps.length).length}</b> more have only similar cards.
-      Suggestions are Commander-legal, inside that identity, and not already in the deck.</p>
+      Suggestions are Commander-legal, inside the deck's colour identity, and not already in the deck.</p>
     ${deck.unknown.length ? `<details class="deckform"><summary>${deck.unknown.length} ${deck.unknown.length === 1 ? "line" : "lines"} not recognised</summary>
-      <p class="muted">Usually a typo, or a card that isn't legal in Vintage or Commander (Un-sets, digital-only cards).</p>
+      <p class="muted">Usually a typo, or a card that isn't legal in Vintage or Commander (Un-sets, digital-only cards). They stay at the end of the list when you export it.</p>
       <p>${deck.unknown.map(esc).join(" · ")}</p></details>` : ""}
+    ${tools}
     ${deckForm(deck.editing)}
     ${optionsBar()}
     <div class="deckview">
@@ -639,6 +807,7 @@ function deckView() {
     if (r.top < l.top) list.scrollTop -= l.top - r.top;
     else if (r.bottom > l.bottom) list.scrollTop += r.bottom - l.bottom;
   }
+  deck.visible = visible.map(d => d.i);
 }
 function deckStep(by) {
   const y = window.scrollY;
@@ -1428,6 +1597,12 @@ window.addEventListener("hashchange", route);
 
 app.addEventListener("change", e => {
   if (e.target.dataset.deckopt) { deck.only = e.target.checked; deck.sel = 0; rerender(); return; }
+  if (e.target.matches("[data-deckgroup]")) {
+    const cur = (deck.visible || [])[deck.sel];
+    deck.group = e.target.value;
+    try { localStorage.setItem("powercreep-deck-group", deck.group); } catch (err) {}
+    deck.focus = cur; rerender(); return;
+  }
   const mk = e.target.dataset.mapopt;
   if (mk) { mapState[mk] = e.target.type === "checkbox" ? e.target.checked : Math.max(1, Math.min(100, Math.round(+e.target.value) || 1)); saveMap(); rerender(); return; }
   const key = e.target.dataset.opt;
@@ -1465,14 +1640,47 @@ app.addEventListener("click", e => {
     return;
   }
   if (pick) { deckStep(+pick.dataset.pick - deck.sel); return; }
+  // Deck editing
+  const curCard = onDeck() ? (deck.visible || [])[deck.sel] : undefined;
+  const swapBtn = e.target.closest("[data-swap]"), addBtn = e.target.closest("[data-add]"), qtyBtn = e.target.closest("[data-qty]");
+  if (swapBtn && curCard !== undefined) { e.preventDefault(); swapCard(curCard, +swapBtn.dataset.swap); return; }
+  if (addBtn) { addCard(+addBtn.dataset.add); return; }
+  if (qtyBtn && curCard !== undefined) { setQty(curCard, deck.qty.get(curCard) + +qtyBtn.dataset.qty); return; }
+  const act = e.target.dataset.act;
+  if (act === "remove" && curCard !== undefined) { setQty(curCard, 0); return; }
+  if (act === "undo") { deckUndo(); return; }
+  if (act === "copy" || act === "download") { exportDeck(act); return; }
+  if (act === "cleardeck") {
+    if (confirm("Remove every card from this deck? Undo can bring it back.")) deckEdit(() => { deck.list = []; deck.qty = new Map(); deck.unknown = []; });
+    return;
+  }
   if (step) { deckStep(+step.dataset.step); return; }
   if (e.target.dataset.mode) { chartsState.mode = e.target.dataset.mode; rerender(); return; }
-  if (e.target.dataset.act === "analyse") { loadDeck(document.getElementById("decktext").value); route(); return; }
+  if (e.target.dataset.act === "analyse") {
+    const text = document.getElementById("decktext").value;
+    if (text !== deck.text) { deck.undo.push(deck.text); if (deck.undo.length > 100) deck.undo.shift(); }
+    loadDeck(text); route(); return;
+  }
   const key = e.target.dataset.more;
   if (!key) return;
   shown[key] = (shown[key] || (key === "unbeaten" ? UB_PAGE : PAGE)) + PAGE * 3;
   rerender();
 });
+
+// Add-a-card box on the deck page
+app.addEventListener("input", e => { if (e.target.id === "deckadd") addSearch(e.target.value); });
+app.addEventListener("keydown", e => {
+  if (e.target.id !== "deckadd") return;
+  const hitsBox = app.querySelector(".addcard .hits");
+  if (e.key === "Enter" && deck.addHits.length) { e.preventDefault(); addCard(deck.addHits[deck.addActive]); setTimeout(() => app.querySelector("#deckadd")?.focus()); return; }
+  if (e.key === "Escape") { hitsBox.hidden = true; return; }
+  if ((e.key === "ArrowDown" || e.key === "ArrowUp") && deck.addHits.length) {
+    e.preventDefault();
+    deck.addActive = (deck.addActive + (e.key === "ArrowDown" ? 1 : deck.addHits.length - 1)) % deck.addHits.length;
+    [...hitsBox.children].forEach((el, k) => el.classList.toggle("on", k === deck.addActive));
+  }
+});
+document.addEventListener("click", e => { if (!e.target.closest(".addcard")) { const h = app.querySelector(".addcard .hits"); if (h) h.hidden = true; } });
 
 // Search
 const q = document.getElementById("q"), box = document.getElementById("results");
