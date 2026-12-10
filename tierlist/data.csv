@@ -1,0 +1,365 @@
+grade,name
+,Star Wars
+4,The Phantom Menace
+2,Attack of the Clones
+4,Revenge of the Sith
+2,A New Hope
+2,Empire Strikes Back
+2,Return of the Jedi
+1,The Force Awakens
+1,The Last Jedi
+4,Rogue One
+2,Solo
+5,The Clone Wars
+4,Rebels
+7,The Mandalorian S1
+5,The Mandalorian S2
+6,The Mandalorian S3
+4,The Book of Boba Fett
+7,Andor S1
+4,Ahsoka
+4,The Acolyte
+6,Jedi Fallen Order
+,
+,Dune
+7,Dune
+7,Dune: Messiah
+5,Children of Dune
+6,God Emperor of Dune
+7,Dune: Part One
+7,Dune: Part Two
+,
+,Marvel
+5,iron man
+2,the incredible hulk
+2,iron man 2
+2,thor
+3,captain america
+5,avengers
+4,iron man 3
+2,thor 2 dark world
+6,captain america 2 winter soldier
+5,guardians of the galaxy
+7,daredevil
+4,avengers 2 age of ultron
+2,antman
+5,deadpool
+5,daredevil s2
+3,captain america 3 civil war
+6,doctor strange
+7,logan
+2,guardians 2
+6,spiderman 1 homecoming
+2,the defenders
+7,thor 3 ragnarok
+7,punisher
+5,black panther
+7,avengers 3 infinity war
+5,deadpool 2
+2,antman 2 and the wasp
+7,daredevil s3
+6,punisher s2
+5,captain marvel
+7,avengers 4 endgame
+6,spiderman 2 far from home
+4,wandavision
+5,falcon and winter soldier
+7,loki
+2,black widow
+3,shang-chi
+5,eternals
+2,hawkeye
+7,spiderman 3 no way home
+5,moon knight
+4,dr strange 2 multiverse of madness
+2,ms marvel
+1,thor 4 love and thunder
+4,she-hulk
+3,black panther 2 wakanda forever
+1,quantumania
+6,guardians 3
+1,secret invasion
+6,loki s2
+1,the marvels
+4,echo
+5,deadpool 3 and wolverine
+5,agatha all along
+7,daredevil s4 born again
+1,thunderbolts
+6,fantastic 4
+7,into the spiderverse
+7,across the spiderverse
+,
+,Magic: The Gathering
+5,battle for zendikar
+5,oath of the gatewatch
+5,shadows over innistrad
+5,eldritch moon
+7,kaladesh
+7,aether revolt
+5,amonkhet
+5,hour of devastation
+6,ixalan
+6,rivals of ixalan
+2,dominaria
+5,core set 2019
+7,guilds of ravnica
+7,ravnica allegiance
+4,war of the spark
+6,core set 2020
+4,throne of eldraine
+2,theros beyond death
+1,ikoria
+3,core set 2021
+4,zendikar rising
+2,kaldheim
+4,strixhaven
+5,dnd afr
+3,midnight hunt
+2,crimson vow
+5,neon dynasty
+2,new capenna
+2,battle for baldurs gate
+2,dominaria united
+5,unfinity
+5,40k
+5,brothers war
+1,all will be one
+1,march of the machine
+1,lotr
+1,wilds of eldraine
+2,doctor who
+1,lost caverns of ixalan
+1,murders at karlov manor
+4,fallout
+1,outlaws of thunder junction
+6,mh3
+2,assassins creed
+5,bloomburrow
+1,duskmourn
+2,foundations
+1,aetherdrift
+3,tarkir dragonstorm
+4,final fantasy
+7,edge of eternities
+1,spiderman
+1,avatar
+6,lorwyn eclipsed
+1,tmnt
+6,secrets of strixhaven
+1,super heroes
+1,the hobbit
+7,reality fracture
+1,star trek
+,
+,The Wheel of Time
+7,The Eye of the World
+6,The Great Hunt
+5,The Dragon Reborn
+5,The Shadow Rising
+3,The Fires of Heaven
+2,Lord of Chaos
+5,The Wheel of Time S1
+,
+,Makoto Shinkai
+7,Your Name
+6,Weathering with You
+7,Suzume
+,
+,The Dark Tower
+7,The Gunslinger
+7,The Drawing of the Three
+6,The Waste Lands
+6,Wizard and Glass
+7,Wolves of the Calla
+7,Song of Susannah
+7,The Dark Tower
+5,The Wind Through The Keyhole
+5,The Little Sisters of Eluria
+5,The Dark Tower (movie)
+,
+,Stephen King
+6,The Stand
+7,The Colorado Kid
+6,Fairy Tale
+6,Never Flinch
+5,The Shining (movie)
+3,Stand by Me
+5,Doctor Sleep (movie)
+,
+,Attack On Titan
+6,Attack On Titan S1
+5,Attack On Titan S2
+6,Attack On Titan S3
+7,Attack On Titan S4
+7,Attack On Titan OVAs
+,
+,Other Anime
+4,Clannad
+2,Clannad After Story
+7,Code Geass S1
+7,Code Geass S2
+7,Cowboy Bebop
+7,Cyberpunk Edgerunners
+2,Howl's Moving Castle
+7,Interstella5555
+5,Love is War
+5,Teasing Master Takagi-san
+3,Demon Slayer S1
+1,I Want To Eat Your Pancreas
+6,A Silent Voice
+5,KonoSuba S1
+5,One Punch Man S1
+4,One Punch Man S2
+2,One Punch Man S3
+7,Re:Zero S1
+5,Re:Zero S2
+5,Spirited Away
+7,Shikanoko Nokonoko Koshitantan
+7,My Dress-Up Darling
+7,Summer Time Rendering
+5,Toradora
+5,Vinland Saga S1
+6,Zom 100
+5,Makeine: Too Many Losing Heroines
+4,Made in Abyss
+7,Re:Creators
+7,Neon Genesis Evangelion
+1,End of Evangelion
+,
+,Other Books
+7,Three Days of Happiness
+7,The Song of Achilles
+7,1984
+5,Ender's Game
+7,Ender's Shadow
+6,Brave New World
+5,The Maze Runner
+4,The Scorch Trials
+6,The Death Cure
+7,Martin the Warrior
+7,Scott Pilgrim (graphic novel)
+7,Bone
+7,Fear and Loathing in Las Vegas (1971)
+,
+,Other Shows
+7,Mr. Robot
+6,The Rings of Power
+6,Samurai Jack S1
+7,Samurai Jack S5
+6,Scott Pilgrim Takes Off
+,
+,
+,Other Movies
+7,Parasite
+7,Scott Pilgrim vs The World
+7,12 Angry Men
+6,3 Billboards Outside Ebbing Missouri
+6,Baby Driver
+7,Bullet Train
+6,Megamind
+5,Despicable Me
+7,Children of Men
+5,John Wick
+3,John Wick 4
+7,Apocalypse Now Redux
+6,Old Boy
+7,Knives Out
+6,Glass Onion
+7,Wake Up Dead Man
+6,The Grand Budapest Hotel
+7,Asteriod City
+7,The Phoenician Scheme
+3,Obsession
+3,Everything Everywhere All At Once
+2,Shoot the Piano Player
+5,400 Blows
+4,Fahrenheit 451
+6,Day for Night
+4,Only Angels Have Wings
+4,Rio Bravo
+6,His Girl Friday
+1,Play Misty For Me
+1,Million Dollar Baby
+4,Gran Torino
+4,La La Land
+7,Eternal Sunshine of the Spotless Mind
+5,James Gunn's Superman
+7,Arrival
+6,Fear and Loathing in Las Vegas (1998)
+7,Hoodwinked!
+,
+,Steven Universe
+7,Steven Universe S1
+6,Steven Universe S2
+7,Steven Universe S3
+5,Steven Universe S4
+6,Steven Universe S5
+5,Steven Universe The Movie
+7,Steven Universe Future
+,
+,Other Games
+5,Reaper's Grass Bed
+5,American Arcadia
+7,Animal Well
+3,Assassin's Creed Origins
+7,The Beginner's Guide
+6,The Case of the Golden Idol
+6,Chants of Sennaar
+6,Citizen Sleeper
+5,Clustertruck
+7,Cyberpunk 2077
+4,The Dark Queen of Mortholme
+5,ENA Dream BBQ
+7,Full Throttle
+5,the Gnorp Apologue
+7,Gods Will Be Watching
+2,Gorogoa
+2,Gris
+7,Gunpoint
+7,Hades
+5,Henry Stickmin
+7,Inscryption
+6,Invisible Inc
+7,Katana Zero
+4,King of the Bridge
+3,KinitoPET
+3,Later Alligator
+4,Little Inferno
+6,Mark of the Ninja
+6,Shadow of Mordor
+6,Shadow of War
+5,Milk inside a bad of milk inside a bag of milk
+5,Needy Streamer Overload
+6,Neon White
+3,Night in the Woods
+3,Orwell
+7,Outer Wilds
+6,"Papers, Please"
+7,Ace Attorney Trilogy
+3,Pikuniku
+3,"Please, Don't Touch Anything"
+2,Pony Island
+7,Portal
+6,Portal 2
+7,Pyre
+6,Quarantine Circular
+7,The Red Strings Club
+7,Return of the Obra Dinn
+5,Return to Money Island
+3,The Rise of the Golden Idol
+7,The Secret of Monkey Island
+7,The Sexy Brutale
+7,Slay the Princess
+6,The Stanley Parable
+6,The Stanley Parable Ultra Deluxe
+6,Jedi Fallen Order
+6,Subsurface Circular
+7,Superhot
+7,Tactical Breach Wizards
+5,Thimbleweed Park
+6,Thomas Was Alone
+7,Undertale
+4,Unfair Flips
+5,Watch Dogs 
+3,Watch Dogs 2
