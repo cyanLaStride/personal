@@ -30,65 +30,65 @@ grade,name,tags
 7,Dune: Part Two,"movie, Denis Villeneuve"
 ,,
 ,Marvel,
-5,Iron Man,"movie, superhero"
-2,The Incredible Hulk,"movie, superhero"
-2,Iron Man 2,"movie, superhero"
-2,Thor,"movie, superhero"
-3,Captain America,"movie, superhero"
-5,Avengers,"movie, superhero"
-4,Iron Man 3,"movie, superhero"
-2,Thor 2: The Dark World,"movie, superhero"
-6,Captain America 2: The Winter Soldier,"movie, Russo brothers, superhero"
-5,Guardians of the Galaxy,"movie, James Gunn, superhero"
-7,Daredevil,"show, superhero"
-4,Avengers 2: Age of Ultron,"movie, superhero"
-2,Ant-Man,"movie, superhero"
-5,Deadpool,"movie, superhero"
-5,Daredevil S2,"show, superhero"
-3,Captain America 3: Civil War,"movie, Russo brothers, superhero"
-6,Doctor Strange,"movie, superhero"
-7,Logan,"movie, superhero"
-2,Guardians 2,"movie, James Gunn, superhero"
-6,Spider-Man 1: Homecoming,"movie, superhero"
-2,The Defenders,"show, superhero"
-7,Thor 3: Ragnarok,"movie, Taika Waititi, superhero"
-7,Punisher,"show, superhero"
-5,Black Panther,"movie, superhero"
-7,Avengers 3: Infinity War,"movie, Russo brothers, superhero"
-5,Deadpool 2,"movie, superhero"
-2,Ant-Man 2 and the Wasp,"movie, superhero"
-7,Daredevil S3,"show, superhero"
-6,Punisher S2,"show, superhero"
-5,Captain Marvel,"movie, superhero"
-7,Avengers 4: Endgame,"movie, Russo brothers, superhero"
-6,Spider-Man 2: Far From Home,"movie, superhero"
-4,WandaVision,"show, superhero"
-5,The Falcon and the Winter Soldier,"show, superhero"
-7,Loki,"show, superhero"
-2,Black Widow,"movie, superhero"
-3,Shang-Chi,"movie, superhero"
-5,Eternals,"movie, superhero"
-2,Hawkeye,"show, superhero"
-7,Spider-Man 3: No Way Home,"movie, superhero"
-5,Moon Knight,"show, superhero"
-4,Dr. Strange 2: Multiverse of Madness,"movie, superhero"
-2,Ms. Marvel,"show, superhero"
-1,Thor 4: Love and Thunder,"movie, Taika Waititi, superhero"
-4,She-Hulk,"show, superhero"
-3,Black Panther 2: Wakanda Forever,"movie, superhero"
-1,Quantumania,"movie, superhero"
-6,Guardians 3,"movie, James Gunn, superhero"
-1,Secret Invasion,"show, superhero"
-6,Loki S2,"show, superhero"
-1,The Marvels,"movie, superhero"
-4,Echo,"show, superhero"
-5,Deadpool 3 and Wolverine,"movie, superhero"
-5,Agatha All Along,"show, superhero"
-7,Daredevil S4: Born Again,"show, superhero"
-1,Thunderbolts,"movie, superhero"
-6,Fantastic 4,"movie, superhero"
-7,Into the Spider-Verse,"movie, animated, superhero"
-7,Across the Spider-Verse,"movie, animated, superhero"
+5,Iron Man,movie
+2,The Incredible Hulk,movie
+2,Iron Man 2,movie
+2,Thor,movie
+3,Captain America,movie
+5,Avengers,movie
+4,Iron Man 3,movie
+2,Thor 2: The Dark World,movie
+6,Captain America 2: The Winter Soldier,"movie, Russo brothers"
+5,Guardians of the Galaxy,"movie, James Gunn"
+7,Daredevil,show
+4,Avengers 2: Age of Ultron,movie
+2,Ant-Man,movie
+5,Deadpool,movie
+5,Daredevil S2,show
+3,Captain America 3: Civil War,"movie, Russo brothers"
+6,Doctor Strange,movie
+7,Logan,movie
+2,Guardians 2,"movie, James Gunn"
+6,Spider-Man 1: Homecoming,movie
+2,The Defenders,show
+7,Thor 3: Ragnarok,"movie, Taika Waititi"
+7,Punisher,show
+5,Black Panther,movie
+7,Avengers 3: Infinity War,"movie, Russo brothers"
+5,Deadpool 2,movie
+2,Ant-Man 2 and the Wasp,movie
+7,Daredevil S3,show
+6,Punisher S2,show
+5,Captain Marvel,movie
+7,Avengers 4: Endgame,"movie, Russo brothers"
+6,Spider-Man 2: Far From Home,movie
+4,WandaVision,show
+5,The Falcon and the Winter Soldier,show
+7,Loki,show
+2,Black Widow,movie
+3,Shang-Chi,movie
+5,Eternals,movie
+2,Hawkeye,show
+7,Spider-Man 3: No Way Home,movie
+5,Moon Knight,show
+4,Dr. Strange 2: Multiverse of Madness,movie
+2,Ms. Marvel,show
+1,Thor 4: Love and Thunder,"movie, Taika Waititi"
+4,She-Hulk,show
+3,Black Panther 2: Wakanda Forever,movie
+1,Quantumania,movie
+6,Guardians 3,"movie, James Gunn"
+1,Secret Invasion,show
+6,Loki S2,show
+1,The Marvels,movie
+4,Echo,show
+5,Deadpool 3 and Wolverine,movie
+5,Agatha All Along,show
+7,Daredevil S4: Born Again,show
+1,Thunderbolts,movie
+6,Fantastic 4,movie
+7,Into the Spider-Verse,"movie, animated"
+7,Across the Spider-Verse,"movie, animated"
 ,,
 ,Magic: The Gathering,
 5,Battle for Zendikar,mtg set
@@ -183,9 +183,9 @@ grade,name,tags
 7,The Colorado Kid,book
 6,Fairy Tale,book
 6,Never Flinch,book
-5,The Shining (movie),"movie, horror"
-3,Stand by Me,"movie, drama"
-5,Doctor Sleep (movie),"movie, horror"
+5,The Shining (movie),movie
+3,Stand by Me,movie
+5,Doctor Sleep (movie),movie
 ,,
 ,Attack On Titan,
 6,Attack On Titan S1,"show, anime"
@@ -195,99 +195,99 @@ grade,name,tags
 7,Attack On Titan OVAs,anime
 ,,
 ,Other Anime,
-4,Clannad,"show, anime, romance, drama"
-2,Clannad After Story,"show, anime, romance, drama"
-7,Code Geass S1,"show, anime, mecha, thriller"
-7,Code Geass S2,"show, anime, mecha, thriller"
-7,Cowboy Bebop,"show, anime, sci-fi"
-7,Cyberpunk Edgerunners,"show, anime, sci-fi, action"
-2,Howl's Moving Castle,"movie, anime, fantasy, Studio Ghibli"
-7,Interstella5555,"movie, anime, music, sci-fi"
-5,Love is War,"show, anime, rom-com"
-5,Teasing Master Takagi-san,"show, anime, rom-com"
-3,Demon Slayer S1,"show, anime, action, fantasy"
-1,I Want To Eat Your Pancreas,"movie, anime, romance, drama"
-6,A Silent Voice,"movie, anime, drama"
-5,KonoSuba S1,"show, anime, isekai, comedy"
-5,One Punch Man S1,"show, anime, action, comedy"
-4,One Punch Man S2,"show, anime, action, comedy"
-2,One Punch Man S3,"show, anime, action, comedy"
-7,Re:Zero S1,"show, anime, isekai, fantasy"
-5,Re:Zero S2,"show, anime, isekai, fantasy"
-5,Spirited Away,"movie, anime, fantasy, Studio Ghibli"
-7,Shikanoko Nokonoko Koshitantan,"show, anime, comedy"
-7,My Dress-Up Darling,"show, anime, rom-com"
-7,Summer Time Rendering,"show, anime, mystery, thriller"
-5,Toradora,"show, anime, rom-com"
-5,Vinland Saga S1,"show, anime, action, drama"
-6,Zom 100,"show, anime, comedy, horror"
-5,Makeine: Too Many Losing Heroines,"show, anime, rom-com"
-4,Made in Abyss,"show, anime, fantasy, adventure"
-7,Re:Creators,"show, anime, fantasy, action"
-7,Neon Genesis Evangelion,"show, anime, mecha, sci-fi"
-1,End of Evangelion,"movie, anime, mecha, sci-fi"
+4,Clannad,"show, anime"
+2,Clannad After Story,"show, anime"
+7,Code Geass S1,"show, anime"
+7,Code Geass S2,"show, anime"
+7,Cowboy Bebop,"show, anime"
+7,Cyberpunk Edgerunners,"show, anime"
+2,Howl's Moving Castle,"movie, anime, Studio Ghibli"
+7,Interstella5555,"movie, anime"
+5,Love is War,"show, anime"
+5,Teasing Master Takagi-san,"show, anime"
+3,Demon Slayer S1,"show, anime"
+1,I Want To Eat Your Pancreas,"movie, anime"
+6,A Silent Voice,"movie, anime"
+5,KonoSuba S1,"show, anime"
+5,One Punch Man S1,"show, anime"
+4,One Punch Man S2,"show, anime"
+2,One Punch Man S3,"show, anime"
+7,Re:Zero S1,"show, anime"
+5,Re:Zero S2,"show, anime"
+5,Spirited Away,"movie, anime, Studio Ghibli"
+7,Shikanoko Nokonoko Koshitantan,"show, anime"
+7,My Dress-Up Darling,"show, anime"
+7,Summer Time Rendering,"show, anime"
+5,Toradora,"show, anime"
+5,Vinland Saga S1,"show, anime"
+6,Zom 100,"show, anime"
+5,Makeine: Too Many Losing Heroines,"show, anime"
+4,Made in Abyss,"show, anime"
+7,Re:Creators,"show, anime"
+7,Neon Genesis Evangelion,"show, anime"
+1,End of Evangelion,"movie, anime"
 ,,
 ,Other Books,
 7,Three Days of Happiness,book
 7,The Song of Achilles,book
-7,1984,"book, sci-fi"
-5,Ender's Game,"book, sci-fi"
-7,Ender's Shadow,"book, sci-fi"
-6,Brave New World,"book, sci-fi"
-5,The Maze Runner,"book, sci-fi"
-4,The Scorch Trials,"book, sci-fi"
-6,The Death Cure,"book, sci-fi"
-7,Martin the Warrior,"book, fantasy"
+7,1984,book
+5,Ender's Game,book
+7,Ender's Shadow,book
+6,Brave New World,book
+5,The Maze Runner,book
+4,The Scorch Trials,book
+6,The Death Cure,book
+7,Martin the Warrior,book
 7,Scott Pilgrim (graphic novel),comic
-7,Bone,"comic, fantasy"
+7,Bone,comic
 7,Fear and Loathing in Las Vegas (1971),book
 ,,
 ,Other Shows,
-7,Mr. Robot,"show, thriller"
-6,The Rings of Power,"show, fantasy"
+7,Mr. Robot,show
+6,The Rings of Power,show
 6,Samurai Jack S1,"show, animated"
 7,Samurai Jack S5,"show, animated"
 6,Scott Pilgrim Takes Off,"show, anime"
 ,,
 ,,
 ,Other Movies,
-7,Parasite,"movie, thriller, comedy"
-7,Scott Pilgrim vs The World,"movie, action, comedy, Edgar Wright"
-7,12 Angry Men,"movie, drama"
-6,3 Billboards Outside Ebbing Missouri,"movie, drama, comedy"
-6,Baby Driver,"movie, action, crime, Edgar Wright"
-7,Bullet Train,"movie, action, comedy"
-6,Megamind,"movie, animated, comedy"
-5,Despicable Me,"movie, animated, comedy"
-7,Children of Men,"movie, sci-fi, drama"
-5,John Wick,"movie, action"
-3,John Wick 4,"movie, action"
-7,Apocalypse Now Redux,"movie, war, drama"
-6,Old Boy,"movie, thriller"
-7,Knives Out,"movie, mystery, comedy, Rian Johnson"
-6,Glass Onion,"movie, mystery, comedy, Rian Johnson"
-7,Wake Up Dead Man,"movie, mystery, comedy, Rian Johnson"
-6,The Grand Budapest Hotel,"movie, comedy, Wes Anderson"
-7,Asteriod City,"movie, comedy, Wes Anderson"
-7,The Phoenician Scheme,"movie, comedy, Wes Anderson"
+7,Parasite,movie
+7,Scott Pilgrim vs The World,"movie, Edgar Wright"
+7,12 Angry Men,movie
+6,3 Billboards Outside Ebbing Missouri,movie
+6,Baby Driver,"movie, Edgar Wright"
+7,Bullet Train,movie
+6,Megamind,"movie, animated"
+5,Despicable Me,"movie, animated"
+7,Children of Men,movie
+5,John Wick,movie
+3,John Wick 4,movie
+7,Apocalypse Now Redux,movie
+6,Old Boy,movie
+7,Knives Out,"movie, Rian Johnson"
+6,Glass Onion,"movie, Rian Johnson"
+7,Wake Up Dead Man,"movie, Rian Johnson"
+6,The Grand Budapest Hotel,"movie, Wes Anderson"
+7,Asteriod City,"movie, Wes Anderson"
+7,The Phoenician Scheme,"movie, Wes Anderson"
 3,Obsession,movie
-3,Everything Everywhere All At Once,"movie, sci-fi, comedy, action"
-2,Shoot the Piano Player,"movie, crime, French New Wave, François Truffaut"
-5,400 Blows,"movie, drama, French New Wave, François Truffaut"
-4,Fahrenheit 451,"movie, sci-fi, François Truffaut"
-6,Day for Night,"movie, comedy, drama, François Truffaut"
-4,Only Angels Have Wings,"movie, drama, adventure, Howard Hawks"
-4,Rio Bravo,"movie, western, Howard Hawks"
-6,His Girl Friday,"movie, comedy, Howard Hawks"
-1,Play Misty For Me,"movie, thriller, Clint Eastwood"
-1,Million Dollar Baby,"movie, drama, Clint Eastwood"
-4,Gran Torino,"movie, drama, Clint Eastwood"
-4,La La Land,"movie, musical, romance"
-7,Eternal Sunshine of the Spotless Mind,"movie, romance, sci-fi"
-5,James Gunn's Superman,"movie, superhero, James Gunn"
-7,Arrival,"movie, sci-fi, Denis Villeneuve"
-6,Fear and Loathing in Las Vegas (1998),"movie, comedy"
-7,Hoodwinked!,"movie, animated, comedy, mystery"
+3,Everything Everywhere All At Once,movie
+2,Shoot the Piano Player,"movie, François Truffaut"
+5,400 Blows,"movie, François Truffaut"
+4,Fahrenheit 451,"movie, François Truffaut"
+6,Day for Night,"movie, François Truffaut"
+4,Only Angels Have Wings,"movie, Howard Hawks"
+4,Rio Bravo,"movie, Howard Hawks"
+6,His Girl Friday,"movie, Howard Hawks"
+1,Play Misty For Me,"movie, Clint Eastwood"
+1,Million Dollar Baby,"movie, Clint Eastwood"
+4,Gran Torino,"movie, Clint Eastwood"
+4,La La Land,movie
+7,Eternal Sunshine of the Spotless Mind,movie
+5,James Gunn's Superman,"movie, James Gunn"
+7,Arrival,"movie, Denis Villeneuve"
+6,Fear and Loathing in Las Vegas (1998),movie
+7,Hoodwinked!,"movie, animated"
 ,,
 ,Steven Universe,
 7,Steven Universe S1,"show, animated"
