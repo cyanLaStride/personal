@@ -10,8 +10,8 @@ grade,name,tags
 1,The Last Jedi,"movie, Rian Johnson"
 4,Rogue One,movie
 2,Solo,movie
-5,The Clone Wars,"show, animated"
-4,Rebels,"show, animated"
+5,The Clone Wars,show
+4,Rebels,show
 7,The Mandalorian S1,show
 5,The Mandalorian S2,show
 6,The Mandalorian S3,show
@@ -87,8 +87,8 @@ grade,name,tags
 7,Daredevil S4: Born Again,show
 1,Thunderbolts,movie
 6,Fantastic 4,movie
-7,Into the Spider-Verse,"movie, animated"
-7,Across the Spider-Verse,"movie, animated"
+7,Into the Spider-Verse,movie
+7,Across the Spider-Verse,movie
 ,,
 ,Magic: The Gathering,
 5,Battle for Zendikar,mtg set
@@ -245,8 +245,8 @@ grade,name,tags
 ,Other Shows,
 7,Mr. Robot,show
 6,The Rings of Power,show
-6,Samurai Jack S1,"show, animated"
-7,Samurai Jack S5,"show, animated"
+6,Samurai Jack S1,show
+7,Samurai Jack S5,show
 6,Scott Pilgrim Takes Off,"show, anime"
 ,,
 ,,
@@ -257,8 +257,8 @@ grade,name,tags
 6,3 Billboards Outside Ebbing Missouri,movie
 6,Baby Driver,"movie, Edgar Wright"
 7,Bullet Train,movie
-6,Megamind,"movie, animated"
-5,Despicable Me,"movie, animated"
+6,Megamind,movie
+5,Despicable Me,movie
 7,Children of Men,movie
 5,John Wick,movie
 3,John Wick 4,movie
@@ -287,16 +287,16 @@ grade,name,tags
 5,James Gunn's Superman,"movie, James Gunn"
 7,Arrival,"movie, Denis Villeneuve"
 6,Fear and Loathing in Las Vegas (1998),movie
-7,Hoodwinked!,"movie, animated"
+7,Hoodwinked!,movie
 ,,
 ,Steven Universe,
-7,Steven Universe S1,"show, animated"
-6,Steven Universe S2,"show, animated"
-7,Steven Universe S3,"show, animated"
-5,Steven Universe S4,"show, animated"
-6,Steven Universe S5,"show, animated"
-5,Steven Universe The Movie,"movie, animated"
-7,Steven Universe Future,"show, animated"
+7,Steven Universe S1,show
+6,Steven Universe S2,show
+7,Steven Universe S3,show
+5,Steven Universe S4,show
+6,Steven Universe S5,show
+5,Steven Universe The Movie,movie
+7,Steven Universe Future,show
 ,,
 ,Other Games,
 5,Reaper's Grass Bed,game

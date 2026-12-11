@@ -154,7 +154,7 @@ function readItems(rows) {
     items.push({ name, grade: g, group, tags: t, pos: items.length });
   });
   // Tag order: what kind of thing it is, then genres, then people and studios (capitalised).
-  const KINDS = ["movie", "show", "anime", "animated", "book", "comic", "game", "mtg set"];
+  const KINDS = ["movie", "show", "anime", "book", "comic", "game", "mtg set"];
   const count = {}; items.forEach(it => it.tags.forEach(t => count[t] = (count[t] || 0) + 1));
   const rank = t => KINDS.includes(t) ? KINDS.indexOf(t) : t[0] === t[0].toLowerCase() ? 100 : 200;
   const tags = Object.keys(count).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
