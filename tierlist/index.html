@@ -56,6 +56,8 @@
   .tier.empty .items::after { content: "—"; color: var(--line); }
   .item { border: 1px solid var(--line); padding: 4px 8px; font-size: 14px; display: inline-flex; flex-direction: column; max-width: 100%; }
   .item .from { font-size: 11px; color: var(--muted); }
+  .item .from b { font-weight: 400; color: #5fb3b3; }
+  #chips { margin-bottom: 6px; }
   .item:hover { border-color: var(--hover); }
   .item.hit { border-color: var(--hover); color: var(--hover); }
   .item.dim { opacity: .25; }
@@ -88,12 +90,17 @@
     <select id="order"><option value="list">as listed</option><option value="az">a–z</option></select></span>
 </div>
 <div class="chips" id="chips"></div>
+<div class="chips" id="tagchips"></div>
 <p class="count" id="count"></p>
 <div class="tiers" id="tiers"></div>
 
 <h2>by franchise</h2>
 <p class="count">average score, and how the scores spread from 7 (left) to 1. click one to see just that tier list.</p>
 <div class="groups" id="groups"></div>
+
+<h2>by tag</h2>
+<p class="count">the same, for every tag with at least three things in it.</p>
+<div class="groups" id="tagcards"></div>
 
 <footer><a href="../index.html">Back</a></footer>
 
@@ -130,78 +137,100 @@ function parseCSV(text) {
   return rows;
 }
 
-// A row with a name and no grade starts a franchise; rows under it belong to it.
+// A row with a name and no grade starts a franchise; rows under it belong to it. A heading that
+// starts with "Other" (Other Movies, Other Anime…) is just a place in the sheet: those items have
+// no franchise, only their tags. Tags are the third column, separated by commas.
 function readItems(rows) {
   const items = [], groups = [];
-  let group = "Other";
-  rows.slice(1).forEach(([grade, name]) => {
+  let group = null;
+  rows.slice(1).forEach(([grade, name, tags]) => {
     grade = (grade || "").trim(); name = (name || "").trim();
     if (!name) return;
-    if (!grade) { group = name; if (!groups.includes(group)) groups.push(group); return; }
+    if (!grade) { group = /^other\b/i.test(name) ? null : name; return; }
     const g = parseInt(grade, 10);
     if (!(g >= 1 && g <= 7)) return;
-    if (!groups.includes(group)) groups.push(group);
-    items.push({ name, grade: g, group, pos: items.length });
+    if (group && !groups.includes(group)) groups.push(group);
+    const t = [...new Set((tags || "").split(",").map(x => x.trim()).filter(Boolean))];
+    items.push({ name, grade: g, group, tags: t, pos: items.length });
   });
-  return { items, groups };
+  // Tag order: what kind of thing it is, then genres, then people and studios (capitalised).
+  const KINDS = ["movie", "show", "anime", "animated", "book", "comic", "game", "mtg set"];
+  const count = {}; items.forEach(it => it.tags.forEach(t => count[t] = (count[t] || 0) + 1));
+  const rank = t => KINDS.includes(t) ? KINDS.indexOf(t) : t[0] === t[0].toLowerCase() ? 100 : 200;
+  const tags = Object.keys(count).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  return { items, groups, tags, tagCount: count };
 }
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-let DATA = { items: [], groups: [] };
-const state = { group: null, q: "", showFrom: true, order: "list" };
+let DATA = { items: [], groups: [], tags: [], tagCount: {} };
+const state = { group: null, tag: null, q: "", showFrom: true, order: "list" };
 
+// Links: #/Dune, #/tag/movie, or both: #/Marvel/tag/show
 function readHash() {
-  const m = location.hash.match(/^#\/(.+)$/);
-  state.group = m ? decodeURIComponent(m[1]) : null;
+  const m = location.hash.match(/^#\/(?:(?!tag\/)([^/]+))?(?:\/?tag\/(.+))?$/);
+  state.group = m && m[1] ? decodeURIComponent(m[1]) : null;
+  state.tag = m && m[2] ? decodeURIComponent(m[2]) : null;
   if (state.group && !DATA.groups.includes(state.group)) state.group = null;
+  if (state.tag && !DATA.tags.includes(state.tag)) state.tag = null;
 }
-function setGroup(g) {
-  history.replaceState(null, "", g ? "#/" + encodeURIComponent(g) : location.pathname);
-  state.group = g; render();
-  window.scrollTo({ top: $("chips").getBoundingClientRect().top + window.scrollY - 70, behavior: "smooth" });
+function go(group, tag, scroll = true) {
+  state.group = group; state.tag = tag;
+  const h = (group ? "/" + encodeURIComponent(group) : "") + (tag ? "/tag/" + encodeURIComponent(tag) : "");
+  history.replaceState(null, "", h ? "#" + h : location.pathname);
+  render();
+  if (scroll) window.scrollTo({ top: $("chips").getBoundingClientRect().top + window.scrollY - 70, behavior: "smooth" });
 }
 
 function render() {
-  const { items, groups } = DATA;
-  // Chips
+  const { items, groups, tags, tagCount } = DATA;
+  // Chips: franchises, then tags. One of each can be on at once (Marvel + show).
   const counts = {}; items.forEach(it => counts[it.group] = (counts[it.group] || 0) + 1);
-  $("chips").innerHTML = `<button class="chip${state.group ? "" : " on"}" data-g="">everything<span class="n">${new Set(items.map(i => i.name.toLowerCase())).size}</span></button>` +
+  $("chips").innerHTML = `<span class="lbl">franchise</span><button class="chip${state.group ? "" : " on"}" data-g="">everything<span class="n">${new Set(items.map(i => i.name.toLowerCase())).size}</span></button>` +
     groups.map(g => `<button class="chip${state.group === g ? " on" : ""}" data-g="${esc(g)}">${esc(g)}<span class="n">${counts[g] || 0}</span></button>`).join("");
+  $("tagchips").innerHTML = `<span class="lbl">tag</span><button class="chip${state.tag ? "" : " on"}" data-t="">any</button>` +
+    tags.map(t => `<button class="chip${state.tag === t ? " on" : ""}" data-t="${esc(t)}">${esc(t)}<span class="n">${tagCount[t]}</span></button>`).join("");
 
   // Items in view. In "everything", something listed under two franchises shows once.
   let shown = state.group ? items.filter(it => it.group === state.group) : items;
+  if (state.tag) shown = shown.filter(it => it.tags.includes(state.tag));
   if (!state.group) {
     const seen = new Map();
     shown = shown.filter(it => {
       const k = it.name.toLowerCase() + "|" + it.grade;
-      if (seen.has(k)) { seen.get(k).also.push(it.group); return false; }
-      it.also = []; seen.set(k, it); return true;
+      if (seen.has(k)) { const first = seen.get(k); if (it.group) first.also.push(it.group); first.alltags = [...new Set([...first.alltags, ...it.tags])]; return false; }
+      it.also = []; it.alltags = it.tags; seen.set(k, it); return true;
     });
   }
   const q = state.q.trim().toLowerCase();
   const words = q.split(/\s+/).filter(Boolean);
-  const hits = it => words.every(w => (it.name + " " + it.group).toLowerCase().includes(w));
+  const hits = it => words.every(w => [it.name, it.group || "", ...it.tags].join(" ").toLowerCase().includes(w));
   const nHits = words.length ? shown.filter(hits).length : shown.length;
   $("count").textContent = words.length
     ? `${nHits} of ${shown.length} match “${state.q.trim()}”`
     : `${shown.length} scored` + (state.group ? ` in ${state.group}` : "") +
-      ` · average ${(shown.reduce((s, it) => s + it.grade, 0) / (shown.length || 1)).toFixed(2)}`;
+      (state.tag ? ` tagged ${state.tag}` : "") + ` · average ${(shown.reduce((s, it) => s + it.grade, 0) / (shown.length || 1)).toFixed(2)}`;
 
   const sorter = state.order === "az" ? (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) : (a, b) => a.pos - b.pos;
   $("tiers").innerHTML = TIERS.map(t => {
     const row = shown.filter(it => it.grade === t.grade).sort(sorter);
     const tiles = row.map(it => {
       const cls = words.length ? (hits(it) ? " hit" : " dim") : "";
-      const from = state.showFrom && !state.group ? `<span class="from">${esc([it.group, ...(it.also || [])].join(" · "))}</span>` : "";
-      return `<span class="item${cls}" title="${esc(it.group)} · ${it.grade}">${esc(it.name)}${from}</span>`;
+      const where = state.group ? [] : [it.group, ...(it.also || [])].filter(Boolean);
+      const tg = (it.alltags || it.tags).filter(t => t !== state.tag);
+      const from = state.showFrom && (where.length || tg.length)
+        ? `<span class="from">${where.map(w => `<b>${esc(w)}</b>`).concat(tg.map(esc)).join(" · ")}</span>` : "";
+      return `<span class="item${cls}" title="${esc([it.group, ...it.tags].filter(Boolean).join(" · "))} · ${it.grade}">${esc(it.name)}${from}</span>`;
     }).join("");
     return `<div class="tier${row.length ? "" : " empty"}"><div class="head" style="background:${t.colour}"><b>${esc(t.label)}</b><small>${row.length}</small></div><div class="items">${tiles}</div></div>`;
   }).join("");
 
-  // Franchise cards
-  $("groups").innerHTML = groups.map(g => {
-    const its = items.filter(it => it.group === g);
+  $("groups").innerHTML = groups.map(g => card(g, items.filter(it => it.group === g), `data-g="${esc(g)}"`)).join("");
+  $("tagcards").innerHTML = tags.filter(t => tagCount[t] >= 3).map(t => card(t, items.filter(it => it.tags.includes(t)), `data-t="${esc(t)}"`)).join("");
+}
+
+// One summary card: average, how the scores spread, and the best of them.
+function card(title, its, attr) {
     if (!its.length) return "";
     const avg = its.reduce((s, it) => s + it.grade, 0) / its.length;
     const bar = TIERS.map(t => {
@@ -210,13 +239,14 @@ function render() {
     }).join("");
     const top = its.filter(it => it.grade === Math.max(...its.map(i => i.grade)));
     const best = top.slice(0, 3).map(it => it.name).join(", ") + (top.length > 3 ? ` +${top.length - 3}` : "");
-    return `<button class="group" data-g="${esc(g)}"><span class="top"><span class="gname">${esc(g)}</span><span class="gavg">${avg.toFixed(2)} · ${its.length}</span></span>
+    return `<button class="group" ${attr}><span class="top"><span class="gname">${esc(title)}</span><span class="gavg">${avg.toFixed(2)} · ${its.length}</span></span>
       <span class="bar">${bar}</span><span class="best">best: ${esc(best)}</span></button>`;
-  }).join("");
 }
 
-$("chips").addEventListener("click", e => { const b = e.target.closest("[data-g]"); if (b) setGroup(b.dataset.g || null); });
-$("groups").addEventListener("click", e => { const b = e.target.closest("[data-g]"); if (b) setGroup(b.dataset.g); });
+$("chips").addEventListener("click", e => { const b = e.target.closest("[data-g]"); if (b) go(b.dataset.g || null, state.tag, false); });
+$("tagchips").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) go(state.group, b.dataset.t || null, false); });
+$("groups").addEventListener("click", e => { const b = e.target.closest("[data-g]"); if (b) go(b.dataset.g, null); });
+$("tagcards").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) go(null, b.dataset.t); });
 $("q").addEventListener("input", e => { state.q = e.target.value; render(); });
 $("showFrom").addEventListener("change", e => { state.showFrom = e.target.checked; render(); });
 $("order").addEventListener("change", e => { state.order = e.target.value; render(); });
