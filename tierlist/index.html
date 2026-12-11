@@ -252,10 +252,21 @@ $("showFrom").addEventListener("change", e => { state.showFrom = e.target.checke
 $("order").addEventListener("change", e => { state.order = e.target.value; render(); });
 window.addEventListener("hashchange", () => { readHash(); render(); });
 
-fetch("data.csv", { cache: "no-cache" })
-  .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
-  .then(text => { DATA = readItems(parseCSV(text)); readHash(); render(); })
-  .catch(err => { $("tiers").outerHTML = `<p class="err">couldn't load data.csv (${esc(err.message)}).</p>`; });
+// The scores come straight from the published Google Sheet, so edits there show up here on their
+// own (Google refreshes the published copy within a few minutes). If the sheet can't be reached,
+// or doesn't look like a tier list, the copy saved next to this page is used instead.
+const SHEET = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRcNfWLl56NXzaquj3g545T4ZJ1mXGtJc2SZZ8EqD--Zf17Fm_Z1mWyIkTVdX2TJMc2G7UsDPNj1AvB/pub?gid=0&single=true&output=csv";
+function load(url, opts, ms) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
+  return fetch(url, { ...opts, signal: ctl.signal })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then(text => { const d = readItems(parseCSV(text)); if (!d.items.length) throw new Error("no scores"); return d; })
+    .finally(() => clearTimeout(timer));
+}
+load(SHEET + "&t=" + Math.floor(Date.now() / 60000), {}, 8000)
+  .catch(() => load("data.csv", { cache: "no-cache" }, 15000))
+  .then(d => { DATA = d; readHash(); render(); })
+  .catch(err => { $("tiers").outerHTML = `<p class="err">couldn't load the scores (${esc(err.message)}).</p>`; });
 </script>
 </body>
 </html>
