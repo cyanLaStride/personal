@@ -155,7 +155,7 @@ function readItems(rows) {
     byKey.set(key, it); items.push(it);
   });
   // Tag order: headings in sheet order, then what kind of thing it is, then the rest a–z.
-  const KINDS = ["movie", "show", "anime", "book", "comic", "game", "mtg set"];
+  const KINDS = ["movie", "show", "anime", "book", "comic", "game"];
   const count = {}; items.forEach(it => it.tags.forEach(t => count[t] = (count[t] || 0) + 1));
   const rank = t => headings.includes(t) ? headings.indexOf(t) : KINDS.includes(t) ? 1000 + KINDS.indexOf(t) : 2000;
   const tags = Object.keys(count).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
