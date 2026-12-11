@@ -1,94 +1,94 @@
 grade,name,tags
 ,Star Wars,
-4,The Phantom Menace,movie
-2,Attack of the Clones,movie
-4,Revenge of the Sith,movie
-2,A New Hope,movie
-2,Empire Strikes Back,movie
-2,Return of the Jedi,movie
-1,The Force Awakens,movie
+4,The Phantom Menace,"movie, George Lucas"
+2,Attack of the Clones,"movie, George Lucas"
+4,Revenge of the Sith,"movie, George Lucas"
+2,A New Hope,"movie, George Lucas"
+2,Empire Strikes Back,"movie, Irvin Kershner"
+2,Return of the Jedi,"movie, Richard Marquand"
+1,The Force Awakens,"movie, J. J. Abrams"
 1,The Last Jedi,"movie, Rian Johnson"
-4,Rogue One,movie
-2,Solo,movie
-5,The Clone Wars,show
-4,Rebels,show
-7,The Mandalorian S1,show
-5,The Mandalorian S2,show
-6,The Mandalorian S3,show
-4,The Book of Boba Fett,show
-7,Andor S1,show
-4,Ahsoka,show
-4,The Acolyte,show
-6,Jedi Fallen Order,game
+4,Rogue One,"movie, Gareth Edwards"
+2,Solo,"movie, Ron Howard"
+5,The Clone Wars,"show, Dave Filoni"
+4,Rebels,"show, Dave Filoni"
+7,The Mandalorian S1,"show, Jon Favreau"
+5,The Mandalorian S2,"show, Jon Favreau"
+6,The Mandalorian S3,"show, Jon Favreau"
+4,The Book of Boba Fett,"show, Jon Favreau"
+7,Andor S1,"show, Tony Gilroy"
+4,Ahsoka,"show, Dave Filoni"
+4,The Acolyte,"show, Leslye Headland"
+6,Jedi Fallen Order,"game, Respawn Entertainment"
 ,,
 ,Dune,
-7,Dune,book
-7,Dune: Messiah,book
-5,Children of Dune,book
-6,God Emperor of Dune,book
+7,Dune,"book, Frank Herbert"
+7,Dune: Messiah,"book, Frank Herbert"
+5,Children of Dune,"book, Frank Herbert"
+6,God Emperor of Dune,"book, Frank Herbert"
 7,Dune: Part One,"movie, Denis Villeneuve"
 7,Dune: Part Two,"movie, Denis Villeneuve"
 ,,
 ,Marvel,
-5,Iron Man,movie
-2,The Incredible Hulk,movie
-2,Iron Man 2,movie
-2,Thor,movie
-3,Captain America,movie
-5,Avengers,movie
-4,Iron Man 3,movie
-2,Thor 2: The Dark World,movie
+5,Iron Man,"movie, Jon Favreau"
+2,The Incredible Hulk,"movie, Louis Leterrier"
+2,Iron Man 2,"movie, Jon Favreau"
+2,Thor,"movie, Kenneth Branagh"
+3,Captain America,"movie, Joe Johnston"
+5,Avengers,"movie, Joss Whedon"
+4,Iron Man 3,"movie, Shane Black"
+2,Thor 2: The Dark World,"movie, Alan Taylor"
 6,Captain America 2: The Winter Soldier,"movie, Russo brothers"
 5,Guardians of the Galaxy,"movie, James Gunn"
-7,Daredevil,show
-4,Avengers 2: Age of Ultron,movie
-2,Ant-Man,movie
-5,Deadpool,movie
-5,Daredevil S2,show
+7,Daredevil,"show, Drew Goddard"
+4,Avengers 2: Age of Ultron,"movie, Joss Whedon"
+2,Ant-Man,"movie, Peyton Reed"
+5,Deadpool,"movie, Tim Miller"
+5,Daredevil S2,"show, Drew Goddard"
 3,Captain America 3: Civil War,"movie, Russo brothers"
-6,Doctor Strange,movie
-7,Logan,movie
+6,Doctor Strange,"movie, Scott Derrickson"
+7,Logan,"movie, James Mangold"
 2,Guardians 2,"movie, James Gunn"
-6,Spider-Man 1: Homecoming,movie
-2,The Defenders,show
+6,Spider-Man 1: Homecoming,"movie, Jon Watts"
+2,The Defenders,"show, Douglas Petrie & Marco Ramirez"
 7,Thor 3: Ragnarok,"movie, Taika Waititi"
-7,Punisher,show
-5,Black Panther,movie
+7,Punisher,"show, Steve Lightfoot"
+5,Black Panther,"movie, Ryan Coogler"
 7,Avengers 3: Infinity War,"movie, Russo brothers"
-5,Deadpool 2,movie
-2,Ant-Man 2 and the Wasp,movie
-7,Daredevil S3,show
-6,Punisher S2,show
-5,Captain Marvel,movie
+5,Deadpool 2,"movie, David Leitch"
+2,Ant-Man 2 and the Wasp,"movie, Peyton Reed"
+7,Daredevil S3,"show, Drew Goddard"
+6,Punisher S2,"show, Steve Lightfoot"
+5,Captain Marvel,"movie, Anna Boden & Ryan Fleck"
 7,Avengers 4: Endgame,"movie, Russo brothers"
-6,Spider-Man 2: Far From Home,movie
-4,WandaVision,show
-5,The Falcon and the Winter Soldier,show
-7,Loki,show
-2,Black Widow,movie
-3,Shang-Chi,movie
-5,Eternals,movie
-2,Hawkeye,show
-7,Spider-Man 3: No Way Home,movie
-5,Moon Knight,show
-4,Dr. Strange 2: Multiverse of Madness,movie
-2,Ms. Marvel,show
+6,Spider-Man 2: Far From Home,"movie, Jon Watts"
+4,WandaVision,"show, Jac Schaeffer"
+5,The Falcon and the Winter Soldier,"show, Malcolm Spellman"
+7,Loki,"show, Michael Waldron"
+2,Black Widow,"movie, Cate Shortland"
+3,Shang-Chi,"movie, Destin Daniel Cretton"
+5,Eternals,"movie, Chloé Zhao"
+2,Hawkeye,"show, Jonathan Igla"
+7,Spider-Man 3: No Way Home,"movie, Jon Watts"
+5,Moon Knight,"show, Jeremy Slater"
+4,Dr. Strange 2: Multiverse of Madness,"movie, Sam Raimi"
+2,Ms. Marvel,"show, Bisha K. Ali"
 1,Thor 4: Love and Thunder,"movie, Taika Waititi"
-4,She-Hulk,show
-3,Black Panther 2: Wakanda Forever,movie
-1,Quantumania,movie
+4,She-Hulk,"show, Jessica Gao"
+3,Black Panther 2: Wakanda Forever,"movie, Ryan Coogler"
+1,Quantumania,"movie, Peyton Reed"
 6,Guardians 3,"movie, James Gunn"
-1,Secret Invasion,show
-6,Loki S2,show
-1,The Marvels,movie
-4,Echo,show
-5,Deadpool 3 and Wolverine,movie
-5,Agatha All Along,show
-7,Daredevil S4: Born Again,show
-1,Thunderbolts,movie
-6,Fantastic 4,movie
-7,Into the Spider-Verse,movie
-7,Across the Spider-Verse,movie
+1,Secret Invasion,"show, Kyle Bradstreet"
+6,Loki S2,"show, Michael Waldron"
+1,The Marvels,"movie, Nia DaCosta"
+4,Echo,"show, Marion Dayre"
+5,Deadpool 3 and Wolverine,"movie, Shawn Levy"
+5,Agatha All Along,"show, Jac Schaeffer"
+7,Daredevil S4: Born Again,"show, Dario Scardapane"
+1,Thunderbolts,"movie, Jake Schreier"
+6,Fantastic 4,"movie, Matt Shakman"
+7,Into the Spider-Verse,"movie, Phil Lord & Christopher Miller"
+7,Across the Spider-Verse,"movie, Phil Lord & Christopher Miller"
 ,,
 ,Magic: The Gathering,
 5,Battle for Zendikar,mtg set
@@ -153,117 +153,117 @@ grade,name,tags
 1,Star Trek,"mtg set, Universes Beyond"
 ,,
 ,The Wheel of Time,
-7,The Eye of the World,book
-6,The Great Hunt,book
-5,The Dragon Reborn,book
-5,The Shadow Rising,book
-3,The Fires of Heaven,book
-2,Lord of Chaos,book
-5,The Wheel of Time S1,show
+7,The Eye of the World,"book, Robert Jordan"
+6,The Great Hunt,"book, Robert Jordan"
+5,The Dragon Reborn,"book, Robert Jordan"
+5,The Shadow Rising,"book, Robert Jordan"
+3,The Fires of Heaven,"book, Robert Jordan"
+2,Lord of Chaos,"book, Robert Jordan"
+5,The Wheel of Time S1,"show, Rafe Judkins"
 ,,
 ,Makoto Shinkai,
-7,Your Name,"movie, anime"
-6,Weathering with You,"movie, anime"
-7,Suzume,"movie, anime"
+7,Your Name,"movie, anime, CoMix Wave Films"
+6,Weathering with You,"movie, anime, CoMix Wave Films"
+7,Suzume,"movie, anime, CoMix Wave Films"
 ,,
 ,The Dark Tower,
-7,The Gunslinger,book
-7,The Drawing of the Three,book
-6,The Waste Lands,book
-6,Wizard and Glass,book
-7,Wolves of the Calla,book
-7,Song of Susannah,book
-7,The Dark Tower,book
-5,The Wind Through The Keyhole,book
-5,The Little Sisters of Eluria,book
-5,The Dark Tower (movie),movie
+7,The Gunslinger,"book, Stephen King"
+7,The Drawing of the Three,"book, Stephen King"
+6,The Waste Lands,"book, Stephen King"
+6,Wizard and Glass,"book, Stephen King"
+7,Wolves of the Calla,"book, Stephen King"
+7,Song of Susannah,"book, Stephen King"
+7,The Dark Tower,"book, Stephen King"
+5,The Wind Through The Keyhole,"book, Stephen King"
+5,The Little Sisters of Eluria,"book, Stephen King"
+5,The Dark Tower (movie),"movie, Nikolaj Arcel"
 ,,
 ,Stephen King,
 6,The Stand,book
 7,The Colorado Kid,book
 6,Fairy Tale,book
 6,Never Flinch,book
-5,The Shining (movie),movie
-3,Stand by Me,movie
-5,Doctor Sleep (movie),movie
+5,The Shining (movie),"movie, Stanley Kubrick"
+3,Stand by Me,"movie, Rob Reiner"
+5,Doctor Sleep (movie),"movie, Mike Flanagan"
 ,,
 ,Attack On Titan,
-6,Attack On Titan S1,"show, anime"
-5,Attack On Titan S2,"show, anime"
-6,Attack On Titan S3,"show, anime"
-7,Attack On Titan S4,"show, anime"
-7,Attack On Titan OVAs,anime
+6,Attack On Titan S1,"show, anime, Wit Studio"
+5,Attack On Titan S2,"show, anime, Wit Studio"
+6,Attack On Titan S3,"show, anime, Wit Studio"
+7,Attack On Titan S4,"show, anime, MAPPA"
+7,Attack On Titan OVAs,"anime, Wit Studio"
 ,,
 ,Other Anime,
-4,Clannad,"show, anime"
-2,Clannad After Story,"show, anime"
-7,Code Geass S1,"show, anime"
-7,Code Geass S2,"show, anime"
-7,Cowboy Bebop,"show, anime"
-7,Cyberpunk Edgerunners,"show, anime"
+4,Clannad,"show, anime, Kyoto Animation"
+2,Clannad After Story,"show, anime, Kyoto Animation"
+7,Code Geass S1,"show, anime, Sunrise"
+7,Code Geass S2,"show, anime, Sunrise"
+7,Cowboy Bebop,"show, anime, Sunrise"
+7,Cyberpunk Edgerunners,"show, anime, Studio Trigger"
 2,Howl's Moving Castle,"movie, anime, Studio Ghibli"
-7,Interstella5555,"movie, anime"
-5,Love is War,"show, anime"
-5,Teasing Master Takagi-san,"show, anime"
-3,Demon Slayer S1,"show, anime"
-1,I Want To Eat Your Pancreas,"movie, anime"
-6,A Silent Voice,"movie, anime"
-5,KonoSuba S1,"show, anime"
-5,One Punch Man S1,"show, anime"
-4,One Punch Man S2,"show, anime"
-2,One Punch Man S3,"show, anime"
-7,Re:Zero S1,"show, anime"
-5,Re:Zero S2,"show, anime"
+7,Interstella5555,"movie, anime, Toei Animation"
+5,Love is War,"show, anime, A-1 Pictures"
+5,Teasing Master Takagi-san,"show, anime, Shin-Ei Animation"
+3,Demon Slayer S1,"show, anime, ufotable"
+1,I Want To Eat Your Pancreas,"movie, anime, Studio VOLN"
+6,A Silent Voice,"movie, anime, Kyoto Animation"
+5,KonoSuba S1,"show, anime, Studio Deen"
+5,One Punch Man S1,"show, anime, Madhouse"
+4,One Punch Man S2,"show, anime, J.C.Staff"
+2,One Punch Man S3,"show, anime, J.C.Staff"
+7,Re:Zero S1,"show, anime, White Fox"
+5,Re:Zero S2,"show, anime, White Fox"
 5,Spirited Away,"movie, anime, Studio Ghibli"
-7,Shikanoko Nokonoko Koshitantan,"show, anime"
-7,My Dress-Up Darling,"show, anime"
-7,Summer Time Rendering,"show, anime"
-5,Toradora,"show, anime"
-5,Vinland Saga S1,"show, anime"
-6,Zom 100,"show, anime"
-5,Makeine: Too Many Losing Heroines,"show, anime"
-4,Made in Abyss,"show, anime"
-7,Re:Creators,"show, anime"
-7,Neon Genesis Evangelion,"show, anime"
-1,End of Evangelion,"movie, anime"
+7,Shikanoko Nokonoko Koshitantan,"show, anime, Wit Studio"
+7,My Dress-Up Darling,"show, anime, CloverWorks"
+7,Summer Time Rendering,"show, anime, OLM"
+5,Toradora,"show, anime, J.C.Staff"
+5,Vinland Saga S1,"show, anime, Wit Studio"
+6,Zom 100,"show, anime, Bug Films"
+5,Makeine: Too Many Losing Heroines,"show, anime, A-1 Pictures"
+4,Made in Abyss,"show, anime, Kinema Citrus"
+7,Re:Creators,"show, anime, Troyca"
+7,Neon Genesis Evangelion,"show, anime, Gainax"
+1,End of Evangelion,"movie, anime, Gainax"
 ,,
 ,Other Books,
-7,Three Days of Happiness,book
-7,The Song of Achilles,book
-7,1984,book
-5,Ender's Game,book
-7,Ender's Shadow,book
-6,Brave New World,book
-5,The Maze Runner,book
-4,The Scorch Trials,book
-6,The Death Cure,book
-7,Martin the Warrior,book
-7,Scott Pilgrim (graphic novel),comic
-7,Bone,comic
-7,Fear and Loathing in Las Vegas (1971),book
+7,Three Days of Happiness,"book, Sugaru Miaki"
+7,The Song of Achilles,"book, Madeline Miller"
+7,1984,"book, George Orwell"
+5,Ender's Game,"book, Orson Scott Card"
+7,Ender's Shadow,"book, Orson Scott Card"
+6,Brave New World,"book, Aldous Huxley"
+5,The Maze Runner,"book, James Dashner"
+4,The Scorch Trials,"book, James Dashner"
+6,The Death Cure,"book, James Dashner"
+7,Martin the Warrior,"book, Brian Jacques"
+7,Scott Pilgrim (graphic novel),"comic, Bryan Lee O'Malley"
+7,Bone,"comic, Jeff Smith"
+7,Fear and Loathing in Las Vegas (1971),"book, Hunter S. Thompson"
 ,,
 ,Other Shows,
-7,Mr. Robot,show
-6,The Rings of Power,show
-6,Samurai Jack S1,show
-7,Samurai Jack S5,show
-6,Scott Pilgrim Takes Off,"show, anime"
+7,Mr. Robot,"show, Sam Esmail"
+6,The Rings of Power,"show, J. D. Payne & Patrick McKay"
+6,Samurai Jack S1,"show, Genndy Tartakovsky"
+7,Samurai Jack S5,"show, Genndy Tartakovsky"
+6,Scott Pilgrim Takes Off,"show, anime, Bryan Lee O'Malley"
 ,,
 ,,
 ,Other Movies,
-7,Parasite,movie
+7,Parasite,"movie, Bong Joon-ho"
 7,Scott Pilgrim vs The World,"movie, Edgar Wright"
-7,12 Angry Men,movie
-6,3 Billboards Outside Ebbing Missouri,movie
+7,12 Angry Men,"movie, Sidney Lumet"
+6,3 Billboards Outside Ebbing Missouri,"movie, Martin McDonagh"
 6,Baby Driver,"movie, Edgar Wright"
-7,Bullet Train,movie
-6,Megamind,movie
-5,Despicable Me,movie
-7,Children of Men,movie
-5,John Wick,movie
-3,John Wick 4,movie
-7,Apocalypse Now Redux,movie
-6,Old Boy,movie
+7,Bullet Train,"movie, David Leitch"
+6,Megamind,"movie, Tom McGrath"
+5,Despicable Me,"movie, Pierre Coffin & Chris Renaud"
+7,Children of Men,"movie, Alfonso Cuarón"
+5,John Wick,"movie, Chad Stahelski"
+3,John Wick 4,"movie, Chad Stahelski"
+7,Apocalypse Now Redux,"movie, Francis Ford Coppola"
+6,Old Boy,"movie, Park Chan-wook"
 7,Knives Out,"movie, Rian Johnson"
 6,Glass Onion,"movie, Rian Johnson"
 7,Wake Up Dead Man,"movie, Rian Johnson"
@@ -271,7 +271,7 @@ grade,name,tags
 7,Asteriod City,"movie, Wes Anderson"
 7,The Phoenician Scheme,"movie, Wes Anderson"
 3,Obsession,movie
-3,Everything Everywhere All At Once,movie
+3,Everything Everywhere All At Once,"movie, Daniels"
 2,Shoot the Piano Player,"movie, François Truffaut"
 5,400 Blows,"movie, François Truffaut"
 4,Fahrenheit 451,"movie, François Truffaut"
@@ -282,84 +282,84 @@ grade,name,tags
 1,Play Misty For Me,"movie, Clint Eastwood"
 1,Million Dollar Baby,"movie, Clint Eastwood"
 4,Gran Torino,"movie, Clint Eastwood"
-4,La La Land,movie
-7,Eternal Sunshine of the Spotless Mind,movie
+4,La La Land,"movie, Damien Chazelle"
+7,Eternal Sunshine of the Spotless Mind,"movie, Michel Gondry"
 5,James Gunn's Superman,"movie, James Gunn"
 7,Arrival,"movie, Denis Villeneuve"
-6,Fear and Loathing in Las Vegas (1998),movie
-7,Hoodwinked!,movie
+6,Fear and Loathing in Las Vegas (1998),"movie, Terry Gilliam"
+7,Hoodwinked!,"movie, Cory Edwards"
 ,,
 ,Steven Universe,
-7,Steven Universe S1,show
-6,Steven Universe S2,show
-7,Steven Universe S3,show
-5,Steven Universe S4,show
-6,Steven Universe S5,show
-5,Steven Universe The Movie,movie
-7,Steven Universe Future,show
+7,Steven Universe S1,"show, Rebecca Sugar"
+6,Steven Universe S2,"show, Rebecca Sugar"
+7,Steven Universe S3,"show, Rebecca Sugar"
+5,Steven Universe S4,"show, Rebecca Sugar"
+6,Steven Universe S5,"show, Rebecca Sugar"
+5,Steven Universe The Movie,"movie, Rebecca Sugar"
+7,Steven Universe Future,"show, Rebecca Sugar"
 ,,
 ,Other Games,
 5,Reaper's Grass Bed,game
-5,American Arcadia,game
-7,Animal Well,game
-3,Assassin's Creed Origins,game
-7,The Beginner's Guide,game
-6,The Case of the Golden Idol,game
-6,Chants of Sennaar,game
-6,Citizen Sleeper,game
-5,Clustertruck,game
-7,Cyberpunk 2077,game
-4,The Dark Queen of Mortholme,game
-5,ENA Dream BBQ,game
-7,Full Throttle,game
-5,the Gnorp Apologue,game
-7,Gods Will Be Watching,game
-2,Gorogoa,game
-2,Gris,game
-7,Gunpoint,game
-7,Hades,game
-5,Henry Stickmin,game
-7,Inscryption,game
-6,Invisible Inc,game
-7,Katana Zero,game
-4,King of the Bridge,game
-3,KinitoPET,game
-3,Later Alligator,game
-4,Little Inferno,game
-6,Mark of the Ninja,game
-6,Shadow of Mordor,game
-6,Shadow of War,game
-5,Milk inside a bad of milk inside a bag of milk,game
-5,Needy Streamer Overload,game
-6,Neon White,game
-3,Night in the Woods,game
-3,Orwell,game
-7,Outer Wilds,game
-6,"Papers, Please",game
-7,Ace Attorney Trilogy,game
-3,Pikuniku,game
-3,"Please, Don't Touch Anything",game
-2,Pony Island,game
-7,Portal,game
-6,Portal 2,game
-7,Pyre,game
-6,Quarantine Circular,game
-7,The Red Strings Club,game
-7,Return of the Obra Dinn,game
-5,Return to Money Island,game
-3,The Rise of the Golden Idol,game
-7,The Secret of Monkey Island,game
-7,The Sexy Brutale,game
-7,Slay the Princess,game
-6,The Stanley Parable,game
-6,The Stanley Parable Ultra Deluxe,game
-6,Jedi Fallen Order,game
-6,Subsurface Circular,game
-7,Superhot,game
-7,Tactical Breach Wizards,game
-5,Thimbleweed Park,game
-6,Thomas Was Alone,game
-7,Undertale,game
-4,Unfair Flips,game
-5,Watch Dogs,game
-3,Watch Dogs 2,game
+5,American Arcadia,"game, Out of the Blue"
+7,Animal Well,"game, Shared Memory"
+3,Assassin's Creed Origins,"game, Ubisoft Montreal"
+7,The Beginner's Guide,"game, Davey Wreden"
+6,The Case of the Golden Idol,"game, Color Gray Games"
+6,Chants of Sennaar,"game, Rundisc"
+6,Citizen Sleeper,"game, Jump Over the Age"
+5,Clustertruck,"game, Landfall Games"
+7,Cyberpunk 2077,"game, CD Projekt Red"
+4,The Dark Queen of Mortholme,"game, Mosu"
+5,ENA Dream BBQ,"game, Joel G"
+7,Full Throttle,"game, LucasArts"
+5,the Gnorp Apologue,"game, Myco"
+7,Gods Will Be Watching,"game, Deconstructeam"
+2,Gorogoa,"game, Jason Roberts"
+2,Gris,"game, Nomada Studio"
+7,Gunpoint,"game, Suspicious Developments"
+7,Hades,"game, Supergiant Games"
+5,Henry Stickmin,"game, PuffballsUnited"
+7,Inscryption,"game, Daniel Mullins Games"
+6,Invisible Inc,"game, Klei Entertainment"
+7,Katana Zero,"game, Askiisoft"
+4,King of the Bridge,"game, Finn Schuuring"
+3,KinitoPET,"game, troy_en"
+3,Later Alligator,"game, Pillow Fight"
+4,Little Inferno,"game, Tomorrow Corporation"
+6,Mark of the Ninja,"game, Klei Entertainment"
+6,Shadow of Mordor,"game, Monolith Productions"
+6,Shadow of War,"game, Monolith Productions"
+5,Milk inside a bad of milk inside a bag of milk,"game, Nikita Kryukov"
+5,Needy Streamer Overload,"game, xemono"
+6,Neon White,"game, Angel Matrix"
+3,Night in the Woods,"game, Infinite Fall"
+3,Orwell,"game, Osmotic Studios"
+7,Outer Wilds,"game, Mobius Digital"
+6,"Papers, Please","game, Lucas Pope"
+7,Ace Attorney Trilogy,"game, Capcom"
+3,Pikuniku,"game, Sectordub"
+3,"Please, Don't Touch Anything","game, Four Quarters"
+2,Pony Island,"game, Daniel Mullins Games"
+7,Portal,"game, Valve"
+6,Portal 2,"game, Valve"
+7,Pyre,"game, Supergiant Games"
+6,Quarantine Circular,"game, Mike Bithell"
+7,The Red Strings Club,"game, Deconstructeam"
+7,Return of the Obra Dinn,"game, Lucas Pope"
+5,Return to Money Island,"game, Terrible Toybox"
+3,The Rise of the Golden Idol,"game, Color Gray Games"
+7,The Secret of Monkey Island,"game, Lucasfilm Games"
+7,The Sexy Brutale,"game, Cavalier Game Studios"
+7,Slay the Princess,"game, Black Tabby Games"
+6,The Stanley Parable,"game, Davey Wreden"
+6,The Stanley Parable Ultra Deluxe,"game, Davey Wreden"
+6,Jedi Fallen Order,"game, Respawn Entertainment"
+6,Subsurface Circular,"game, Mike Bithell"
+7,Superhot,"game, Superhot Team"
+7,Tactical Breach Wizards,"game, Suspicious Developments"
+5,Thimbleweed Park,"game, Terrible Toybox"
+6,Thomas Was Alone,"game, Mike Bithell"
+7,Undertale,"game, Toby Fox"
+4,Unfair Flips,"game, Heather Flowers"
+5,Watch Dogs,"game, Ubisoft Montreal"
+3,Watch Dogs 2,"game, Ubisoft Montreal"

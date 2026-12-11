@@ -56,6 +56,9 @@
   .tier.empty .items::after { content: "—"; color: var(--line); }
   .item { border: 1px solid var(--line); padding: 4px 8px; font-size: 14px; display: inline-flex; flex-direction: column; max-width: 100%; }
   .item .from { font-size: 11px; color: var(--muted); }
+  .tg { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+  .tg:hover { color: var(--hover); }
+  .chip.more { border-style: dashed; color: var(--muted); }
   .item:hover { border-color: var(--hover); }
   .item.hit { border-color: var(--hover); color: var(--hover); }
   .item.dim { opacity: .25; }
@@ -164,7 +167,7 @@ function readItems(rows) {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let DATA = { items: [], tags: [], tagCount: {} };
-const state = { on: [], q: "", showTags: true, order: "list" };
+const state = { on: [], q: "", showTags: true, order: "list", allTags: false };
 
 // Links name the tags that are on: #/Marvel/show
 function readHash() {
@@ -181,8 +184,13 @@ function go(on, scroll = true) {
 function render() {
   const { items, tags, tagCount } = DATA;
   // Several tags can be on at once; an item must have all of them (Marvel + show).
+  // Tags on just one thing (most creators) stay out of the row unless asked for; clicking a tag
+  // on a tile turns it on either way.
+  const listed = tags.filter(t => state.allTags || tagCount[t] >= 2 || state.on.includes(t));
+  const hidden = tags.length - listed.length;
   $("chips").innerHTML = `<button class="chip${state.on.length ? "" : " on"}" data-t="">everything<span class="n">${items.length}</span></button>` +
-    tags.map(t => `<button class="chip${state.on.includes(t) ? " on" : ""}" data-t="${esc(t)}">${esc(t)}<span class="n">${tagCount[t]}</span></button>`).join("");
+    listed.map(t => `<button class="chip${state.on.includes(t) ? " on" : ""}" data-t="${esc(t)}">${esc(t)}<span class="n">${tagCount[t]}</span></button>`).join("") +
+    (hidden || state.allTags ? `<button class="chip more" data-more="1">${state.allTags ? "fewer tags" : `+${hidden} more`}</button>` : "");
 
   const shown = items.filter(it => state.on.every(t => it.tags.includes(t)));
   const words = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -199,7 +207,7 @@ function render() {
     const tiles = row.map(it => {
       const cls = words.length ? (hits(it) ? " hit" : " dim") : "";
       const tg = it.tags.filter(x => !state.on.includes(x));
-      const line = state.showTags && tg.length ? `<span class="from">${tg.map(esc).join(" · ")}</span>` : "";
+      const line = state.showTags && tg.length ? `<span class="from">${tg.map(x => `<button class="tg" data-t="${esc(x)}">${esc(x)}</button>`).join(" · ")}</span>` : "";
       return `<span class="item${cls}" title="${esc(it.tags.join(" · "))} · ${it.grade}">${esc(it.name)}${line}</span>`;
     }).join("");
     return `<div class="tier${row.length ? "" : " empty"}"><div class="head" style="background:${t.colour}"><b>${esc(t.label)}</b><small>${row.length}</small></div><div class="items">${tiles}</div></div>`;
@@ -222,11 +230,12 @@ function card(title, its, attr) {
       <span class="bar">${bar}</span><span class="best">best: ${esc(best)}</span></button>`;
 }
 
+const toggle = t => go(!t ? [] : state.on.includes(t) ? state.on.filter(x => x !== t) : [...state.on, t], false);
 $("chips").addEventListener("click", e => {
-  const b = e.target.closest("[data-t]"); if (!b) return;
-  const t = b.dataset.t;
-  go(!t ? [] : state.on.includes(t) ? state.on.filter(x => x !== t) : [...state.on, t], false);
+  if (e.target.closest("[data-more]")) { state.allTags = !state.allTags; render(); return; }
+  const b = e.target.closest("[data-t]"); if (b) toggle(b.dataset.t);
 });
+$("tiers").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) toggle(b.dataset.t); });
 $("tagcards").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) go([b.dataset.t]); });
 $("q").addEventListener("input", e => { state.q = e.target.value; render(); });
 $("showFrom").addEventListener("change", e => { state.showTags = e.target.checked; render(); });
