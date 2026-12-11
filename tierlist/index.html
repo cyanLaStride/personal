@@ -161,12 +161,14 @@ function readItems(rows) {
   const tags = Object.keys(count).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   // Within a tile, list the tags in the same order.
   items.forEach(it => it.tags.sort((a, b) => tags.indexOf(a) - tags.indexOf(b)));
-  return { items, tags, tagCount: count };
+  // Buttons and cards go by how many things have the tag (user asked 2026-12-10), ties a–z.
+  const byCount = [...tags].sort((a, b) => count[b] - count[a] || a.localeCompare(b));
+  return { items, tags, byCount, tagCount: count };
 }
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-let DATA = { items: [], tags: [], tagCount: {} };
+let DATA = { items: [], tags: [], byCount: [], tagCount: {} };
 const state = { on: [], q: "", showTags: true, order: "az", allTags: false };
 
 // Links name the tags that are on: #/Marvel/show
@@ -186,7 +188,7 @@ function render() {
   // Several tags can be on at once; an item must have all of them (Marvel + show).
   // Tags on just one thing (most creators) stay out of the row unless asked for; clicking a tag
   // on a tile turns it on either way.
-  const listed = tags.filter(t => state.allTags || tagCount[t] >= 2 || state.on.includes(t));
+  const listed = DATA.byCount.filter(t => state.allTags || tagCount[t] >= 2 || state.on.includes(t));
   const hidden = tags.length - listed.length;
   $("chips").innerHTML = `<button class="chip${state.on.length ? "" : " on"}" data-t="">everything<span class="n">${items.length}</span></button>` +
     listed.map(t => `<button class="chip${state.on.includes(t) ? " on" : ""}" data-t="${esc(t)}">${esc(t)}<span class="n">${tagCount[t]}</span></button>`).join("") +
@@ -213,7 +215,7 @@ function render() {
     return `<div class="tier${row.length ? "" : " empty"}"><div class="head" style="background:${t.colour}"><b>${esc(t.label)}</b><small>${row.length}</small></div><div class="items">${tiles}</div></div>`;
   }).join("");
 
-  $("tagcards").innerHTML = tags.filter(t => tagCount[t] >= 3).map(t => card(t, items.filter(it => it.tags.includes(t)), `data-t="${esc(t)}"`)).join("");
+  $("tagcards").innerHTML = DATA.byCount.filter(t => tagCount[t] >= 3).map(t => card(t, items.filter(it => it.tags.includes(t)), `data-t="${esc(t)}"`)).join("");
 }
 
 // One summary card: average, how the scores spread, and the best of them.
