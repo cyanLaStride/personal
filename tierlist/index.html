@@ -88,7 +88,7 @@
   <input type="search" id="q" placeholder="find something…" autocomplete="off">
   <label class="check"><input type="checkbox" id="showFrom" checked> show tags</label>
   <span><span class="lbl">order in tier</span>
-    <select id="order"><option value="list">as listed</option><option value="az">a–z</option></select></span>
+    <select id="order"><option value="az">a–z</option><option value="list">as listed</option></select></span>
 </div>
 <div class="chips" id="chips"></div>
 <p class="count" id="count"></p>
@@ -167,7 +167,7 @@ function readItems(rows) {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let DATA = { items: [], tags: [], tagCount: {} };
-const state = { on: [], q: "", showTags: true, order: "list", allTags: false };
+const state = { on: [], q: "", showTags: true, order: "az", allTags: false };
 
 // Links name the tags that are on: #/Marvel/show
 function readHash() {
