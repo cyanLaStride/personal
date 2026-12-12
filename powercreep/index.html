@@ -189,6 +189,9 @@
   .vmeta { display: block; color: var(--muted); font-size: 12px; }
   .vmeta .ms { width: 13px; height: 13px; vertical-align: -2px; }
   .vcount { color: var(--muted); font-size: 11px; margin-top: 4px; }
+  .vcost { margin: 8px 0 2px; padding-top: 6px; border-top: 1px solid var(--line); }
+  td > .vcost:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+  .vcost .ms { width: 15px; height: 15px; vertical-align: -3px; }
   .vmore summary { cursor: pointer; color: var(--muted); font-size: 12px; list-style: none; margin-top: 2px; }
   .vmore summary::-webkit-details-marker { display: none; }
   .vmore summary::before { content: "▸ "; }
@@ -377,7 +380,7 @@ const twinsOf = i => opts.shift ? twins[i].concat(shiftTwins[i]) : twins[i];
 const isShiftTwin = (i, j) => shiftTwins[i].includes(j);
 
 // Every checkbox starts on except "shared types only" (user's choice, 2026-11-21).
-const opts = { shift: true, sameTypes: false, generous: true, noUB: true, mvOnly: false, statsLegendary: false, sort: "close",
+const opts = { shift: true, sameTypes: false, generous: true, noUB: true, mvOnly: false, statsLegendary: false, statsSplit: true, sort: "close",
   ubSort: "mv", ubColours: "", ubColourMode: "exact", ubMV: "", v: 2 };
 try {
   const saved = JSON.parse(localStorage.getItem("powercreep-opts") || "{}");
@@ -1297,27 +1300,44 @@ function statsView() {
     cells.get(k).push({ i, p, t });
     maxMv = Math.max(maxMv, mv); total++;
   });
+  // Split on: each exact cost ({1}{G}, {G}{G}) is its own group with its own best stat lines, the ones
+  // needing fewer coloured symbols first. Split off: one group for the whole box.
+  const frontCost = i => CARDS[i][COST].split(" // ")[0];
+  const pips = cost => (cost.match(/\{[^}]*[WUBRG][^}]*\}/g) || []).length;
+  const groupsOf = list => {
+    if (!opts.statsSplit) return [{ cost: null, best: statsBest(list) }];
+    const by = new Map();
+    for (const d of list) { const k = frontCost(d.i); if (!by.has(k)) by.set(k, []); by.get(k).push(d); }
+    return [...by].sort(([a], [b]) => pips(a) - pips(b) || a.localeCompare(b)).map(([cost, l]) => ({ cost, best: statsBest(l) }));
+  };
+  const lineHtml = (l, top) => {
+    const [first, ...rest] = l.cards, c = CARDS[first];
+    // The cost is in the group heading when split; otherwise it's shown with each card.
+    const meta = j => `${opts.statsSplit ? "" : symbols(CARDS[j][COST]) + " · "}${year(CARDS[j])}`;
+    // The other cards with the same stats open from "+N more", each a link like the first.
+    const others = rest.length ? `<details class="vmore"><summary>+${rest.length} more</summary>${rest.map(j =>
+      `<a href="${link(j)}" data-peek="${j}">${esc(CARDS[j][NAME])}</a><span class="vmeta">${meta(j)}</span>`).join("")}</details>` : "";
+    return `<div class="vline${l.p + l.t === top ? " top" : ""}"><span class="pt">${l.p}/${l.t}</span><div class="vcard">
+      <a href="${link(first)}" data-peek="${first}">${esc(c[NAME])}</a><span class="vmeta">${meta(first)}</span>${others}</div></div>`;
+  };
   let body = "";
   for (let mv = 0; mv <= maxMv; mv++) {
-    const row = V_COLS.map(([col]) => { const list = cells.get(mv + col) || []; return { list, best: statsBest(list) }; });
+    const row = V_COLS.map(([col]) => { const list = cells.get(mv + col) || []; return { list, groups: groupsOf(list) }; });
     if (row.every(r => !r.list.length)) continue;
     // The biggest total stats in the row stand out.
-    const top = Math.max(...row.flatMap(r => r.best.map(l => l.p + l.t)));
-    body += `<tr><th scope="row">${mv}</th>${row.map(({ list, best }, ci) => !list.length ? `<td class="empty-cell">–</td>` : `<td data-col="${V_COLS[ci][2]}">${best.map(l => {
-      const [first, ...rest] = l.cards, c = CARDS[first];
-      // The other cards with the same stats open from "+N more", each a link like the first.
-      const others = rest.length ? `<details class="vmore"><summary>+${rest.length} more</summary>${rest.map(j =>
-        `<a href="${link(j)}" data-peek="${j}">${esc(CARDS[j][NAME])}</a><span class="vmeta">${symbols(CARDS[j][COST])} · ${year(CARDS[j])}</span>`).join("")}</details>` : "";
-      return `<div class="vline${l.p + l.t === top ? " top" : ""}"><span class="pt">${l.p}/${l.t}</span><div class="vcard">
-        <a href="${link(first)}" data-peek="${first}">${esc(c[NAME])}</a><span class="vmeta">${symbols(c[COST])} · ${year(c)}</span>${others}</div></div>`;
-    }).join("")}<div class="vcount">${list.length} creature${list.length === 1 ? "" : "s"}</div></td>`).join("")}</tr>`;
+    const top = Math.max(...row.flatMap(r => r.groups.flatMap(g => g.best.map(l => l.p + l.t))));
+    body += `<tr><th scope="row">${mv}</th>${row.map(({ list, groups }, ci) => !list.length ? `<td class="empty-cell">–</td>` :
+      `<td data-col="${V_COLS[ci][2]}">${groups.map(g => (g.cost === null ? "" : `<div class="vcost">${g.cost ? symbols(g.cost) : "no cost"}</div>`)
+        + g.best.map(l => lineHtml(l, top)).join("")).join("")}<div class="vcount">${list.length} creature${list.length === 1 ? "" : "s"}</div></td>`).join("")}</tr>`;
   }
   app.innerHTML = `<h1>best stats</h1>
     <p class="lead">Creatures with no downsides: everything in their rules text is upside, the way the comparisons judge it,
       so nothing like defender, echo, “can't block”, entering tapped or an upkeep cost. For each mana value and colour,
       every stat line that no other such creature there matches or beats on both power and toughness, with the first
       card printed with it. The biggest total stats in each row are highlighted. ${total.toLocaleString()} creatures in all.</p>
-    <div class="options"><label title="Being legendary is a downside in the comparisons too: you can only have one out at a time.">
+    <div class="options"><label title="Give each exact mana cost its own best stat lines, so {1}{G} and {G}{G} are listed apart.">
+      <input type="checkbox" data-opt="statsSplit" ${opts.statsSplit ? "checked" : ""}> Separate exact costs</label>
+      <label title="Being legendary is a downside in the comparisons too: you can only have one out at a time.">
       <input type="checkbox" data-opt="statsLegendary" ${opts.statsLegendary ? "checked" : ""}> Include legendary creatures</label>
       <label title="Hide Universes Beyond cards, and other crossovers like the Dungeons &amp; Dragons sets, as if they were never printed.">
       <input type="checkbox" data-opt="noUB" ${opts.noUB ? "checked" : ""}> No Universes Beyond</label></div>
