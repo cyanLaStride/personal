@@ -172,6 +172,34 @@
   .tiprow .key { width: 12px; height: 2px; border-radius: 1px; flex: none; }
   .tiprow b { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
   .tiprow span:last-child { color: var(--muted); }
+  /* Vanilla tab: mana value down the side, colours across. */
+  .vtable { width: 100%; min-width: 860px; border-collapse: collapse; table-layout: fixed; }
+  .vtable th, .vtable td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  .vtable thead th { color: var(--muted); font-weight: 600; background: var(--panel); }
+  .vtable thead th .ms { width: 18px; height: 18px; vertical-align: -4px; }
+  .vtable tbody th { width: 46px; font-size: 18px; text-align: center; vertical-align: middle; background: var(--panel); position: sticky; left: 0; z-index: 1; }
+  .vtable td.empty-cell { color: var(--muted); }
+  .vline { display: flex; gap: 10px; align-items: baseline; padding: 3px 0; }
+  .vline + .vline { border-top: 1px dashed var(--line); }
+  .vline .pt { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2.6em; flex: none; }
+  .vline.top .pt { color: var(--hover); }
+  .vline .vcard { min-width: 0; font-size: 13px; line-height: 1.35; }
+  .vline .vcard a { color: var(--text); }
+  .vline .vcard a:hover { color: var(--hover); }
+  .vmeta { display: block; color: var(--muted); font-size: 12px; }
+  .vmeta .ms { width: 13px; height: 13px; vertical-align: -2px; }
+  .vcount { color: var(--muted); font-size: 11px; margin-top: 4px; }
+  /* Phones: each mana value becomes a heading with its colours stacked under it. */
+  @media (max-width: 760px) {
+    .vtable { min-width: 0; }
+    .vtable thead { display: none; }
+    .vtable, .vtable tbody, .vtable tr, .vtable th, .vtable td { display: block; width: auto; }
+    .vtable tr { margin-bottom: 14px; }
+    .vtable tbody th { position: static; width: auto; text-align: left; font-size: 16px; }
+    .vtable tbody th::before { content: "Mana value "; color: var(--muted); font-weight: 400; }
+    .vtable td.empty-cell { display: none; }
+    .vtable td::before { content: attr(data-col); display: block; color: var(--muted); font-size: 12px; font-weight: 600; margin-bottom: 2px; }
+  }
   .datatable { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
   .datatable th, .datatable td { text-align: right; padding: 4px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   .datatable th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
@@ -299,6 +327,7 @@
     <a class="navlink" href="#/deck">deck check</a>
     <a class="navlink" href="#/unbeaten">unbeaten</a>
     <a class="navlink" href="#/charts">charts</a>
+    <a class="navlink" href="#/vanilla">vanilla</a>
     <a class="navlink" href="#/map">map</a>
     <button class="btn" id="random">random card</button>
   </div>
@@ -310,7 +339,7 @@
 <script>
 "use strict";
 // CARDS: [name, cost, type, size, date, set index, scryfall id, colour identity, commander legal, has a back face,
-//         Universes Beyond or other non-Magic IP]
+//         Universes Beyond or other non-Magic IP, vanilla creature (no rules text)]
 // PAIRS: [better, worse, flags (1 = strict, 2 = colour-shifted, 4 = other creature types, 8 = close call),
 //         reason ids, and for close calls the ids of what the better card gives up]
 const NAME = 0, COST = 1, TYPE = 2, SIZE = 3, DATE = 4, SET = 5, ID = 6;
@@ -1226,6 +1255,69 @@ function chartsView() {
   }
 }
 
+// ---- Vanilla: the best stats a creature with no rules text has had, by mana value and colour ----
+const VANILLA = 11;
+const V_COLS = [["W", "{W}", "White"], ["U", "{U}", "Blue"], ["B", "{B}", "Black"], ["R", "{R}", "Red"], ["G", "{G}", "Green"],
+                ["M", "", "Multicolour"], ["C", "{C}", "Colourless"]];
+const vColumn = c => !c[IDENTITY] ? "C" : c[IDENTITY].length > 1 ? "M" : c[IDENTITY];
+// The stat lines nothing else in the list matches or beats on both power and toughness, biggest power first.
+// Each keeps every card with that line, the first printed first.
+function vanillaBest(list) {
+  const lines = new Map();
+  for (const d of list) {
+    const k = d.p + "/" + d.t;
+    if (!lines.has(k)) lines.set(k, { p: d.p, t: d.t, cards: [] });
+    lines.get(k).cards.push(d.i);
+  }
+  const all = [...lines.values()];
+  return all.filter(l => !all.some(o => o.p >= l.p && o.t >= l.t && (o.p > l.p || o.t > l.t)))
+    .map(l => (l.cards.sort((a, b) => CARDS[a][DATE].localeCompare(CARDS[b][DATE]) || CARDS[a][NAME].localeCompare(CARDS[b][NAME])), l))
+    .sort((a, b) => b.p - a.p || b.t - a.t);
+}
+function vanillaView() {
+  document.title = "vanilla · powercreep";
+  const cells = new Map();
+  let maxMv = 0, total = 0;
+  CARDS.forEach((c, i) => {
+    if (c[VANILLA] !== 1 || gone(i)) return;
+    const [p, t] = c[SIZE].split("/").map(Number);
+    if (!Number.isFinite(p) || !Number.isFinite(t)) return;
+    const mv = manaValue(c), k = mv + vColumn(c);
+    if (!cells.has(k)) cells.set(k, []);
+    cells.get(k).push({ i, p, t });
+    maxMv = Math.max(maxMv, mv); total++;
+  });
+  let body = "";
+  for (let mv = 0; mv <= maxMv; mv++) {
+    const row = V_COLS.map(([col]) => { const list = cells.get(mv + col) || []; return { list, best: vanillaBest(list) }; });
+    if (row.every(r => !r.list.length)) continue;
+    // The biggest total stats in the row stand out.
+    const top = Math.max(...row.flatMap(r => r.best.map(l => l.p + l.t)));
+    body += `<tr><th scope="row">${mv}</th>${row.map(({ list, best }, ci) => !list.length ? `<td class="empty-cell">–</td>` : `<td data-col="${V_COLS[ci][2]}">${best.map(l => {
+      const [first, ...rest] = l.cards, c = CARDS[first];
+      const others = rest.length ? ` · <span title="Also: ${esc(rest.map(j => CARDS[j][NAME]).join(", "))}">+${rest.length} more</span>` : "";
+      return `<div class="vline${l.p + l.t === top ? " top" : ""}"><span class="pt">${l.p}/${l.t}</span><span class="vcard">
+        <a href="${link(first)}" data-peek="${first}">${esc(c[NAME])}</a><span class="vmeta">${symbols(c[COST])} · ${year(c)}${others}</span></span></div>`;
+    }).join("")}<div class="vcount">${list.length} vanilla creature${list.length === 1 ? "" : "s"}</div></td>`).join("")}</tr>`;
+  }
+  app.innerHTML = `<h1>vanilla creatures</h1>
+    <p class="lead">Creatures with no rules text at all. For each mana value and colour, every stat line that no other vanilla
+      creature there matches or beats on both power and toughness, with the first card printed with it.
+      The biggest total stats in each row are highlighted. ${total.toLocaleString()} vanilla creatures in all.</p>
+    <div class="options"><label title="Hide Universes Beyond cards, and other crossovers like the Dungeons &amp; Dragons sets, as if they were never printed.">
+      <input type="checkbox" data-opt="noUB" ${opts.noUB ? "checked" : ""}> No Universes Beyond</label></div>
+    <div class="tablewrap"><table class="vtable">
+      <thead><tr><th scope="col" style="width:46px">MV</th>${V_COLS.map(([, sym, label]) =>
+        `<th scope="col">${sym ? symbols(sym) + " " : ""}${label}</th>`).join("")}</tr></thead>
+      <tbody>${body}</tbody></table></div>`;
+}
+app.addEventListener("pointerover", ev => {
+  const a = ev.target.closest && ev.target.closest("[data-peek]");
+  if (a && ev.pointerType === "mouse") showPeek(+a.dataset.peek, ev);
+});
+app.addEventListener("pointermove", ev => { if (!peek.hidden && ev.target.closest && ev.target.closest("[data-peek]")) placePeek(ev); });
+app.addEventListener("pointerout", ev => { if (ev.target.closest && ev.target.closest("[data-peek]")) hidePeek(); });
+
 // ---- Map: close calls and sidegrades as a network around one card ----
 const mapLink = i => "#/map/" + encodeURIComponent(CARDS[i][NAME]);
 const onMap = () => location.hash.startsWith("#/map");
@@ -1576,11 +1668,12 @@ function render() {
   hideTip();
   if (mapState.raf) { cancelAnimationFrame(mapState.raf); mapState.raf = 0; }
   hidePeek();
-  document.body.classList.toggle("wide", location.hash.startsWith("#/unbeaten") || onMap());
+  document.body.classList.toggle("wide", location.hash.startsWith("#/unbeaten") || location.hash.startsWith("#/vanilla") || onMap());
   const mm = location.hash.match(/^#\/map(?:\/(.+))?$/);
   if (mm) { const ci = mm[1] ? byName.get(decodeURIComponent(mm[1]).toLowerCase()) : undefined; mapView(ci === undefined || gone(ci) ? undefined : ci); return; }
   if (onDeck()) deckView(); else if (location.hash.startsWith("#/charts")) chartsView();
   else if (location.hash.startsWith("#/unbeaten")) unbeatenView();
+  else if (location.hash.startsWith("#/vanilla")) vanillaView();
   else if (i === undefined) homeView(); else cardView(i);
 }
 function route() {
