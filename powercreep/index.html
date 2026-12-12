@@ -189,6 +189,12 @@
   .vmeta { display: block; color: var(--muted); font-size: 12px; }
   .vmeta .ms { width: 13px; height: 13px; vertical-align: -2px; }
   .vcount { color: var(--muted); font-size: 11px; margin-top: 4px; }
+  .vmore summary { cursor: pointer; color: var(--muted); font-size: 12px; list-style: none; margin-top: 2px; }
+  .vmore summary::-webkit-details-marker { display: none; }
+  .vmore summary::before { content: "▸ "; }
+  .vmore[open] summary::before { content: "▾ "; }
+  .vmore summary:hover { color: var(--hover); }
+  .vmore a { display: block; margin-top: 5px; }
   /* Phones: each mana value becomes a heading with its colours stacked under it. */
   @media (max-width: 760px) {
     .vtable { min-width: 0; }
@@ -1299,9 +1305,11 @@ function statsView() {
     const top = Math.max(...row.flatMap(r => r.best.map(l => l.p + l.t)));
     body += `<tr><th scope="row">${mv}</th>${row.map(({ list, best }, ci) => !list.length ? `<td class="empty-cell">–</td>` : `<td data-col="${V_COLS[ci][2]}">${best.map(l => {
       const [first, ...rest] = l.cards, c = CARDS[first];
-      const others = rest.length ? ` · <span title="Also: ${esc(rest.map(j => CARDS[j][NAME]).join(", "))}">+${rest.length} more</span>` : "";
-      return `<div class="vline${l.p + l.t === top ? " top" : ""}"><span class="pt">${l.p}/${l.t}</span><span class="vcard">
-        <a href="${link(first)}" data-peek="${first}">${esc(c[NAME])}</a><span class="vmeta">${symbols(c[COST])} · ${year(c)}${others}</span></span></div>`;
+      // The other cards with the same stats open from "+N more", each a link like the first.
+      const others = rest.length ? `<details class="vmore"><summary>+${rest.length} more</summary>${rest.map(j =>
+        `<a href="${link(j)}" data-peek="${j}">${esc(CARDS[j][NAME])}</a><span class="vmeta">${symbols(CARDS[j][COST])} · ${year(CARDS[j])}</span>`).join("")}</details>` : "";
+      return `<div class="vline${l.p + l.t === top ? " top" : ""}"><span class="pt">${l.p}/${l.t}</span><div class="vcard">
+        <a href="${link(first)}" data-peek="${first}">${esc(c[NAME])}</a><span class="vmeta">${symbols(c[COST])} · ${year(c)}</span>${others}</div></div>`;
     }).join("")}<div class="vcount">${list.length} creature${list.length === 1 ? "" : "s"}</div></td>`).join("")}</tr>`;
   }
   app.innerHTML = `<h1>best stats</h1>
