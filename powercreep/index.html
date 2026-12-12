@@ -1268,10 +1268,16 @@ function chartsView() {
 const UPSIDE = 11;
 const V_COLS = [["W", "{W}", "White"], ["U", "{U}", "Blue"], ["B", "{B}", "Black"], ["R", "{R}", "Red"], ["G", "{G}", "Green"],
                 ["M", "", "Multicolour"], ["C", "{C}", "Colourless"]];
-// Colour from the mana cost, not colour identity: an activated ability's mana doesn't change what it costs to cast.
-const vColumn = c => {
-  const cols = new Set((c[COST].split(" // ")[0].match(/\{[^}]+\}/g) || []).join("").match(/[WUBRG]/g) || []);
-  return !cols.size ? "C" : cols.size > 1 ? "M" : [...cols][0];
+// Columns from the mana cost, not colour identity: an activated ability's mana doesn't change what it costs
+// to cast. A card goes in every colour it can be cast with alone ({G/W} in green and white, {R/G}{G} in
+// green only); Phyrexian and {2/W} symbols can be paid without their colour, so they never get in the way.
+// Multicolour is for cards that need two or more colours.
+const vColumns = c => {
+  const syms = (c[COST].split(" // ")[0].match(/\{[^}]+\}/g) || []).filter(x => /[WUBRG]/.test(x));
+  const cols = [...new Set(syms.join("").match(/[WUBRG]/g) || [])];
+  if (!cols.length) return ["C"];
+  const alone = cols.filter(x => syms.every(sym => sym.includes(x) || sym.includes("P") || sym.startsWith("{2/")));
+  return alone.length ? "WUBRG".split("").filter(x => alone.includes(x)) : ["M"];
 };
 // The stat lines nothing else in the list matches or beats on both power and toughness, biggest power first.
 // Each keeps every card with that line, the first printed first.
@@ -1295,9 +1301,12 @@ function statsView() {
     if (!c[UPSIDE] || (c[UPSIDE] === 2 && !opts.statsLegendary) || gone(i)) return;
     const [p, t] = c[SIZE].split("/").map(Number);
     if (!Number.isFinite(p) || !Number.isFinite(t)) return;
-    const mv = manaValue(c), k = mv + vColumn(c);
-    if (!cells.has(k)) cells.set(k, []);
-    cells.get(k).push({ i, p, t });
+    const mv = manaValue(c);
+    for (const col of vColumns(c)) {
+      const k = mv + col;
+      if (!cells.has(k)) cells.set(k, []);
+      cells.get(k).push({ i, p, t });
+    }
     maxMv = Math.max(maxMv, mv); total++;
   });
   // Split on: each exact cost ({1}{G}, {G}{G}) is its own group with its own best stat lines, the ones
@@ -1334,7 +1343,9 @@ function statsView() {
     <p class="lead">Creatures with no downsides: everything in their rules text is upside, the way the comparisons judge it,
       so nothing like defender, echo, “can't block”, entering tapped or an upkeep cost. For each mana value and colour,
       every stat line that no other such creature there matches or beats on both power and toughness, with the first
-      card printed with it. The biggest total stats in each row are highlighted. ${total.toLocaleString()} creatures in all.</p>
+      card printed with it. A card that can be cast with just one colour, like a hybrid {G/W} card, is listed under each colour
+      that can cast it alone; multicolour is for cards that need more than one. The biggest total stats in each row are
+      highlighted. ${total.toLocaleString()} creatures in all.</p>
     <div class="options"><label title="Give each exact mana cost its own best stat lines, so {1}{G} and {G}{G} are listed apart.">
       <input type="checkbox" data-opt="statsSplit" ${opts.statsSplit ? "checked" : ""}> Separate exact costs</label>
       <label title="Being legendary is a downside in the comparisons too: you can only have one out at a time.">
