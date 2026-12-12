@@ -1342,11 +1342,20 @@ function statsView() {
   const groupsOf = (list, col) => {
     if (!opts.statsSplit) return [{ cost: null, best: statsBest(list) }];
     const key = col === "M" ? shapeOf : cost => costIn(cost, col);
-    const weight = col === "M" ? k => (k.match(/c/g) || []).length : pips;
+    // How hard a cost is to cast: its coloured (or otherwise non-generic) symbols. {1}{G} is easier than {G}{G},
+    // 2cc than 1ccc.
+    const weight = col === "M" ? k => (k.match(/c/g) || []).length : k => (k.match(/\{(?!\d+\})[^}]+\}/g) || []).length;
     const by = new Map();
     for (const d of list) { const k = key(frontCost(d.i)); if (!by.has(k)) by.set(k, []); by.get(k).push(d); }
-    return [...by].sort(([a], [b]) => weight(a) - weight(b) || a.localeCompare(b))
-      .map(([cost, l]) => ({ cost, shape: col === "M", best: statsBest(l) }));
+    const groups = [...by].sort(([a], [b]) => weight(a) - weight(b) || a.localeCompare(b))
+      .map(([cost, l]) => ({ cost, w: weight(cost), shape: col === "M", best: statsBest(l) }));
+    // A harder cost only shows a stat line that beats everything easier to cast: a {G}{G} 3/3 stays when the
+    // best {1}{G} creatures are 3/2 and 2/3, but a {G}{G} 2/3 doesn't.
+    for (const g of groups) {
+      const easier = groups.filter(e => e.w < g.w).flatMap(e => e.best);
+      g.best = g.best.filter(l => !easier.some(e => e.p >= l.p && e.t >= l.t));
+    }
+    return groups.filter(g => g.best.length);
   };
   const lineHtml = (l, top, cost) => {
     const [first, ...rest] = l.cards, c = CARDS[first];
@@ -1373,7 +1382,8 @@ function statsView() {
     <p class="lead">Creatures with no downsides: everything in their rules text is upside, the way the comparisons judge it,
       so nothing like defender, echo, “can't block”, entering tapped or an upkeep cost. For each mana value and colour,
       every stat line that no other such creature there matches or beats on both power and toughness, with the first
-      card printed with it. A card that can be cast with just one colour counts as that colour: Deathrite Shaman ({B/G}) is
+      card printed with it. A harder cost ({G}{G} next to {1}{G}, or 1ccc next to 2cc) only shows stats that beat
+      everything easier to cast. A card that can be cast with just one colour counts as that colour: Deathrite Shaman ({B/G}) is
       a {B} creature among the black ones and a {G} one among the green, and shows up wherever it's among the best.
       Multicolour is for cards that need more than one colour. The biggest total stats in each row are
       highlighted. ${total.toLocaleString()} creatures in all.</p>
