@@ -1313,16 +1313,32 @@ function statsView() {
   // needing fewer coloured symbols first. Split off: one group for the whole box.
   const frontCost = i => CARDS[i][COST].split(" // ")[0];
   const pips = cost => (cost.match(/\{[^}]*[WUBRG][^}]*\}/g) || []).length;
-  const groupsOf = list => {
+  // In a colour's column, a hybrid, Phyrexian or {2/X} symbol that colour can pay counts as that colour's
+  // own symbol: Deathrite Shaman is a {G} creature among the green ones and a {B} one among the black.
+  const SYM_ORDER = "CSWUBRG";
+  const costIn = (cost, col) => {
+    if (!"WUBRG".includes(col)) return cost;
+    let generic = 0;
+    const rest = [];
+    for (const sym of cost.match(/\{[^}]+\}/g) || []) {
+      if (/^\{\d+\}$/.test(sym)) generic += +sym.slice(1, -1);
+      else rest.push(/[WUBRG]/.test(sym) && sym.includes(col) ? `{${col}}` : sym);
+    }
+    const rank = sym => { const k = SYM_ORDER.indexOf(sym[1]); return sym.length === 3 && k >= 0 ? k : 99; };
+    rest.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+    return (generic || !rest.length ? `{${generic}}` : "") + rest.join("");
+  };
+  const groupsOf = (list, col) => {
     if (!opts.statsSplit) return [{ cost: null, best: statsBest(list) }];
     const by = new Map();
-    for (const d of list) { const k = frontCost(d.i); if (!by.has(k)) by.set(k, []); by.get(k).push(d); }
+    for (const d of list) { const k = costIn(frontCost(d.i), col); if (!by.has(k)) by.set(k, []); by.get(k).push(d); }
     return [...by].sort(([a], [b]) => pips(a) - pips(b) || a.localeCompare(b)).map(([cost, l]) => ({ cost, best: statsBest(l) }));
   };
-  const lineHtml = (l, top) => {
+  const lineHtml = (l, top, cost) => {
     const [first, ...rest] = l.cards, c = CARDS[first];
-    // The cost is in the group heading when split; otherwise it's shown with each card.
-    const meta = j => `${opts.statsSplit ? "" : symbols(CARDS[j][COST]) + " · "}${year(CARDS[j])}`;
+    // The cost is in the group heading when split, unless the card's own cost differs (a hybrid card
+    // in a one-colour group); otherwise it's shown with each card.
+    const meta = j => `${opts.statsSplit && frontCost(j) === cost ? "" : symbols(CARDS[j][COST]) + " · "}${year(CARDS[j])}`;
     // The other cards with the same stats open from "+N more", each a link like the first.
     const others = rest.length ? `<details class="vmore"><summary>+${rest.length} more</summary>${rest.map(j =>
       `<a href="${link(j)}" data-peek="${j}">${esc(CARDS[j][NAME])}</a><span class="vmeta">${meta(j)}</span>`).join("")}</details>` : "";
@@ -1331,20 +1347,21 @@ function statsView() {
   };
   let body = "";
   for (let mv = 0; mv <= maxMv; mv++) {
-    const row = V_COLS.map(([col]) => { const list = cells.get(mv + col) || []; return { list, groups: groupsOf(list) }; });
+    const row = V_COLS.map(([col]) => { const list = cells.get(mv + col) || []; return { list, groups: groupsOf(list, col) }; });
     if (row.every(r => !r.list.length)) continue;
     // The biggest total stats in the row stand out.
     const top = Math.max(...row.flatMap(r => r.groups.flatMap(g => g.best.map(l => l.p + l.t))));
     body += `<tr><th scope="row">${mv}</th>${row.map(({ list, groups }, ci) => !list.length ? `<td class="empty-cell">–</td>` :
       `<td data-col="${V_COLS[ci][2]}">${groups.map(g => (g.cost === null ? "" : `<div class="vcost">${g.cost ? symbols(g.cost) : "no cost"}</div>`)
-        + g.best.map(l => lineHtml(l, top)).join("")).join("")}<div class="vcount">${list.length} creature${list.length === 1 ? "" : "s"}</div></td>`).join("")}</tr>`;
+        + g.best.map(l => lineHtml(l, top, g.cost)).join("")).join("")}<div class="vcount">${list.length} creature${list.length === 1 ? "" : "s"}</div></td>`).join("")}</tr>`;
   }
   app.innerHTML = `<h1>best stats</h1>
     <p class="lead">Creatures with no downsides: everything in their rules text is upside, the way the comparisons judge it,
       so nothing like defender, echo, “can't block”, entering tapped or an upkeep cost. For each mana value and colour,
       every stat line that no other such creature there matches or beats on both power and toughness, with the first
-      card printed with it. A card that can be cast with just one colour, like a hybrid {G/W} card, is listed under each colour
-      that can cast it alone; multicolour is for cards that need more than one. The biggest total stats in each row are
+      card printed with it. A card that can be cast with just one colour counts as that colour: Deathrite Shaman ({B/G}) is
+      a {B} creature among the black ones and a {G} one among the green, and shows up wherever it's among the best.
+      Multicolour is for cards that need more than one colour. The biggest total stats in each row are
       highlighted. ${total.toLocaleString()} creatures in all.</p>
     <div class="options"><label title="Give each exact mana cost its own best stat lines, so {1}{G} and {G}{G} are listed apart.">
       <input type="checkbox" data-opt="statsSplit" ${opts.statsSplit ? "checked" : ""}> Separate exact costs</label>
