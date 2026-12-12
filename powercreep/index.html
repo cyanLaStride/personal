@@ -1328,11 +1328,25 @@ function statsView() {
     rest.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
     return (generic || !rest.length ? `{${generic}}` : "") + rest.join("");
   };
+  // Multicolour groups by the shape of the cost, not its colours: every {2}+two-colour-symbol card is "2cc",
+  // then "1ccc", then "cccc" (the user's notation), each with the cards' real costs beside them.
+  const shapeOf = cost => {
+    let generic = 0, coloured = 0;
+    for (const sym of cost.match(/\{[^}]+\}/g) || []) {
+      if (/^\{\d+\}$/.test(sym)) generic += +sym.slice(1, -1);
+      else if (/[WUBRG]/.test(sym)) coloured++;
+      else generic++;
+    }
+    return (generic || "") + "c".repeat(coloured);
+  };
   const groupsOf = (list, col) => {
     if (!opts.statsSplit) return [{ cost: null, best: statsBest(list) }];
+    const key = col === "M" ? shapeOf : cost => costIn(cost, col);
+    const weight = col === "M" ? k => (k.match(/c/g) || []).length : pips;
     const by = new Map();
-    for (const d of list) { const k = costIn(frontCost(d.i), col); if (!by.has(k)) by.set(k, []); by.get(k).push(d); }
-    return [...by].sort(([a], [b]) => pips(a) - pips(b) || a.localeCompare(b)).map(([cost, l]) => ({ cost, best: statsBest(l) }));
+    for (const d of list) { const k = key(frontCost(d.i)); if (!by.has(k)) by.set(k, []); by.get(k).push(d); }
+    return [...by].sort(([a], [b]) => weight(a) - weight(b) || a.localeCompare(b))
+      .map(([cost, l]) => ({ cost, shape: col === "M", best: statsBest(l) }));
   };
   const lineHtml = (l, top, cost) => {
     const [first, ...rest] = l.cards, c = CARDS[first];
@@ -1352,7 +1366,7 @@ function statsView() {
     // The biggest total stats in the row stand out.
     const top = Math.max(...row.flatMap(r => r.groups.flatMap(g => g.best.map(l => l.p + l.t))));
     body += `<tr><th scope="row">${mv}</th>${row.map(({ list, groups }, ci) => !list.length ? `<td class="empty-cell">–</td>` :
-      `<td data-col="${V_COLS[ci][2]}">${groups.map(g => (g.cost === null ? "" : `<div class="vcost">${g.cost ? symbols(g.cost) : "no cost"}</div>`)
+      `<td data-col="${V_COLS[ci][2]}">${groups.map(g => (g.cost === null ? "" : `<div class="vcost">${g.shape ? `<b>${esc(g.cost)}</b>` : g.cost ? symbols(g.cost) : "no cost"}</div>`)
         + g.best.map(l => lineHtml(l, top, g.cost)).join("")).join("")}<div class="vcount">${list.length} creature${list.length === 1 ? "" : "s"}</div></td>`).join("")}</tr>`;
   }
   app.innerHTML = `<h1>best stats</h1>
