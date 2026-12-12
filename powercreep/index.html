@@ -172,7 +172,7 @@
   .tiprow .key { width: 12px; height: 2px; border-radius: 1px; flex: none; }
   .tiprow b { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
   .tiprow span:last-child { color: var(--muted); }
-  /* Vanilla tab: mana value down the side, colours across. */
+  /* Best-stats tab: mana value down the side, colours across. */
   .vtable { width: 100%; min-width: 860px; border-collapse: collapse; table-layout: fixed; }
   .vtable th, .vtable td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
   .vtable thead th { color: var(--muted); font-weight: 600; background: var(--panel); }
@@ -327,7 +327,7 @@
     <a class="navlink" href="#/deck">deck check</a>
     <a class="navlink" href="#/unbeaten">unbeaten</a>
     <a class="navlink" href="#/charts">charts</a>
-    <a class="navlink" href="#/vanilla">vanilla</a>
+    <a class="navlink" href="#/stats">best stats</a>
     <a class="navlink" href="#/map">map</a>
     <button class="btn" id="random">random card</button>
   </div>
@@ -339,7 +339,7 @@
 <script>
 "use strict";
 // CARDS: [name, cost, type, size, date, set index, scryfall id, colour identity, commander legal, has a back face,
-//         Universes Beyond or other non-Magic IP, vanilla creature (no rules text)]
+//         Universes Beyond or other non-Magic IP, creature with no downsides (1, or 2 if legendary)]
 // PAIRS: [better, worse, flags (1 = strict, 2 = colour-shifted, 4 = other creature types, 8 = close call),
 //         reason ids, and for close calls the ids of what the better card gives up]
 const NAME = 0, COST = 1, TYPE = 2, SIZE = 3, DATE = 4, SET = 5, ID = 6;
@@ -371,7 +371,7 @@ const twinsOf = i => opts.shift ? twins[i].concat(shiftTwins[i]) : twins[i];
 const isShiftTwin = (i, j) => shiftTwins[i].includes(j);
 
 // Every checkbox starts on except "shared types only" (user's choice, 2026-11-21).
-const opts = { shift: true, sameTypes: false, generous: true, noUB: true, mvOnly: false, sort: "close",
+const opts = { shift: true, sameTypes: false, generous: true, noUB: true, mvOnly: false, statsLegendary: false, sort: "close",
   ubSort: "mv", ubColours: "", ubColourMode: "exact", ubMV: "", v: 2 };
 try {
   const saved = JSON.parse(localStorage.getItem("powercreep-opts") || "{}");
@@ -1255,14 +1255,18 @@ function chartsView() {
   }
 }
 
-// ---- Vanilla: the best stats a creature with no rules text has had, by mana value and colour ----
-const VANILLA = 11;
+// ---- Best stats: the biggest creatures with no downsides, by mana value and colour ----
+const UPSIDE = 11;
 const V_COLS = [["W", "{W}", "White"], ["U", "{U}", "Blue"], ["B", "{B}", "Black"], ["R", "{R}", "Red"], ["G", "{G}", "Green"],
                 ["M", "", "Multicolour"], ["C", "{C}", "Colourless"]];
-const vColumn = c => !c[IDENTITY] ? "C" : c[IDENTITY].length > 1 ? "M" : c[IDENTITY];
+// Colour from the mana cost, not colour identity: an activated ability's mana doesn't change what it costs to cast.
+const vColumn = c => {
+  const cols = new Set((c[COST].split(" // ")[0].match(/\{[^}]+\}/g) || []).join("").match(/[WUBRG]/g) || []);
+  return !cols.size ? "C" : cols.size > 1 ? "M" : [...cols][0];
+};
 // The stat lines nothing else in the list matches or beats on both power and toughness, biggest power first.
 // Each keeps every card with that line, the first printed first.
-function vanillaBest(list) {
+function statsBest(list) {
   const lines = new Map();
   for (const d of list) {
     const k = d.p + "/" + d.t;
@@ -1274,12 +1278,12 @@ function vanillaBest(list) {
     .map(l => (l.cards.sort((a, b) => CARDS[a][DATE].localeCompare(CARDS[b][DATE]) || CARDS[a][NAME].localeCompare(CARDS[b][NAME])), l))
     .sort((a, b) => b.p - a.p || b.t - a.t);
 }
-function vanillaView() {
-  document.title = "vanilla · powercreep";
+function statsView() {
+  document.title = "best stats · powercreep";
   const cells = new Map();
   let maxMv = 0, total = 0;
   CARDS.forEach((c, i) => {
-    if (c[VANILLA] !== 1 || gone(i)) return;
+    if (!c[UPSIDE] || (c[UPSIDE] === 2 && !opts.statsLegendary) || gone(i)) return;
     const [p, t] = c[SIZE].split("/").map(Number);
     if (!Number.isFinite(p) || !Number.isFinite(t)) return;
     const mv = manaValue(c), k = mv + vColumn(c);
@@ -1289,7 +1293,7 @@ function vanillaView() {
   });
   let body = "";
   for (let mv = 0; mv <= maxMv; mv++) {
-    const row = V_COLS.map(([col]) => { const list = cells.get(mv + col) || []; return { list, best: vanillaBest(list) }; });
+    const row = V_COLS.map(([col]) => { const list = cells.get(mv + col) || []; return { list, best: statsBest(list) }; });
     if (row.every(r => !r.list.length)) continue;
     // The biggest total stats in the row stand out.
     const top = Math.max(...row.flatMap(r => r.best.map(l => l.p + l.t)));
@@ -1298,13 +1302,16 @@ function vanillaView() {
       const others = rest.length ? ` · <span title="Also: ${esc(rest.map(j => CARDS[j][NAME]).join(", "))}">+${rest.length} more</span>` : "";
       return `<div class="vline${l.p + l.t === top ? " top" : ""}"><span class="pt">${l.p}/${l.t}</span><span class="vcard">
         <a href="${link(first)}" data-peek="${first}">${esc(c[NAME])}</a><span class="vmeta">${symbols(c[COST])} · ${year(c)}${others}</span></span></div>`;
-    }).join("")}<div class="vcount">${list.length} vanilla creature${list.length === 1 ? "" : "s"}</div></td>`).join("")}</tr>`;
+    }).join("")}<div class="vcount">${list.length} creature${list.length === 1 ? "" : "s"}</div></td>`).join("")}</tr>`;
   }
-  app.innerHTML = `<h1>vanilla creatures</h1>
-    <p class="lead">Creatures with no rules text at all. For each mana value and colour, every stat line that no other vanilla
-      creature there matches or beats on both power and toughness, with the first card printed with it.
-      The biggest total stats in each row are highlighted. ${total.toLocaleString()} vanilla creatures in all.</p>
-    <div class="options"><label title="Hide Universes Beyond cards, and other crossovers like the Dungeons &amp; Dragons sets, as if they were never printed.">
+  app.innerHTML = `<h1>best stats</h1>
+    <p class="lead">Creatures with no downsides: everything in their rules text is upside, the way the comparisons judge it,
+      so nothing like defender, echo, “can't block”, entering tapped or an upkeep cost. For each mana value and colour,
+      every stat line that no other such creature there matches or beats on both power and toughness, with the first
+      card printed with it. The biggest total stats in each row are highlighted. ${total.toLocaleString()} creatures in all.</p>
+    <div class="options"><label title="Being legendary is a downside in the comparisons too: you can only have one out at a time.">
+      <input type="checkbox" data-opt="statsLegendary" ${opts.statsLegendary ? "checked" : ""}> Include legendary creatures</label>
+      <label title="Hide Universes Beyond cards, and other crossovers like the Dungeons &amp; Dragons sets, as if they were never printed.">
       <input type="checkbox" data-opt="noUB" ${opts.noUB ? "checked" : ""}> No Universes Beyond</label></div>
     <div class="tablewrap"><table class="vtable">
       <thead><tr><th scope="col" style="width:46px">MV</th>${V_COLS.map(([, sym, label]) =>
@@ -1668,12 +1675,12 @@ function render() {
   hideTip();
   if (mapState.raf) { cancelAnimationFrame(mapState.raf); mapState.raf = 0; }
   hidePeek();
-  document.body.classList.toggle("wide", location.hash.startsWith("#/unbeaten") || location.hash.startsWith("#/vanilla") || onMap());
+  document.body.classList.toggle("wide", location.hash.startsWith("#/unbeaten") || location.hash.startsWith("#/stats") || location.hash.startsWith("#/vanilla") || onMap());
   const mm = location.hash.match(/^#\/map(?:\/(.+))?$/);
   if (mm) { const ci = mm[1] ? byName.get(decodeURIComponent(mm[1]).toLowerCase()) : undefined; mapView(ci === undefined || gone(ci) ? undefined : ci); return; }
   if (onDeck()) deckView(); else if (location.hash.startsWith("#/charts")) chartsView();
   else if (location.hash.startsWith("#/unbeaten")) unbeatenView();
-  else if (location.hash.startsWith("#/vanilla")) vanillaView();
+  else if (location.hash.startsWith("#/stats") || location.hash.startsWith("#/vanilla")) statsView();
   else if (i === undefined) homeView(); else cardView(i);
 }
 function route() {
