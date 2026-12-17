@@ -73,6 +73,7 @@
   .gavg { color: var(--muted); font-size: 14px; white-space: nowrap; }
   .bar { display: flex; height: 12px; width: 100%; }
   .bar span { display: block; height: 100%; }
+  .bar.overall { margin-bottom: 8px; }
   .best { font-size: 13px; color: var(--muted); }
 
   footer { margin-top: 24px; color: var(--muted); font-size: 14px; }
@@ -92,6 +93,7 @@
 </div>
 <div class="chips" id="chips"></div>
 <p class="count" id="count"></p>
+<div class="bar overall" id="overall"></div>
 <div class="tiers" id="tiers"></div>
 
 <h2>by tag</h2>
@@ -186,7 +188,7 @@ function go(on, scroll = true) {
 
 function render() {
   const { items, tags, tagCount } = DATA;
-  // Several tags can be on at once; an item must have all of them (Marvel + show).
+  // Several tags can be on at once; an item shows if it has any of them (user asked 2026-12-16).
   // Tags on just one thing (most creators) stay out of the row unless asked for; clicking a tag
   // on a tile turns it on either way.
   const listed = DATA.byCount.filter(t => state.allTags || tagCount[t] >= 2 || state.on.includes(t));
@@ -195,13 +197,13 @@ function render() {
     listed.map(t => `<button class="chip${state.on.includes(t) ? " on" : ""}" data-t="${esc(t)}">${esc(t)}<span class="n">${tagCount[t]}</span></button>`).join("") +
     (hidden || state.allTags ? `<button class="chip more" data-more="1">${state.allTags ? "fewer tags" : `+${hidden} more`}</button>` : "");
 
-  const shown = items.filter(it => state.on.every(t => it.tags.includes(t)));
+  const shown = state.on.length ? items.filter(it => state.on.some(t => it.tags.includes(t))) : items;
   const words = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const hits = it => words.every(w => [it.name, ...it.tags].join(" ").toLowerCase().includes(w));
   const nHits = words.length ? shown.filter(hits).length : shown.length;
   $("count").textContent = words.length
     ? `${nHits} of ${shown.length} match “${state.q.trim()}”`
-    : `${shown.length} scored` + (state.on.length ? ` tagged ${state.on.join(" + ")}` : "") +
+    : `${shown.length} scored` + (state.on.length ? ` tagged ${state.on.join(" or ")}` : "") +
       ` · average ${(shown.reduce((s, it) => s + it.grade, 0) / (shown.length || 1)).toFixed(2)}`;
 
   const sorter = state.order === "az" ? (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) : (a, b) => a.pos - b.pos;
@@ -216,17 +218,22 @@ function render() {
     return `<div class="tier${row.length ? "" : " empty"}"><div class="head" style="background:${t.colour}"><b>${esc(t.label)}</b><small>${row.length}</small></div><div class="items">${tiles}</div></div>`;
   }).join("");
 
+  $("overall").innerHTML = spread(shown);
+
   $("tagcards").innerHTML = DATA.byCount.filter(t => tagCount[t] >= 3).map(t => card(t, items.filter(it => it.tags.includes(t)), `data-t="${esc(t)}"`)).join("");
 }
+
+// The coloured bar: how many of these sit at each score, 7 on the left.
+const spread = its => TIERS.map(t => {
+  const n = its.filter(it => it.grade === t.grade).length;
+  return n ? `<span style="width:${100 * n / its.length}%;background:${t.colour}" title="${n} at ${t.label}"></span>` : "";
+}).join("");
 
 // One summary card: average, how the scores spread, and the best of them.
 function card(title, its, attr) {
     if (!its.length) return "";
     const avg = its.reduce((s, it) => s + it.grade, 0) / its.length;
-    const bar = TIERS.map(t => {
-      const n = its.filter(it => it.grade === t.grade).length;
-      return n ? `<span style="width:${100 * n / its.length}%;background:${t.colour}" title="${n} at ${t.label}"></span>` : "";
-    }).join("");
+    const bar = spread(its);
     const top = its.filter(it => it.grade === Math.max(...its.map(i => i.grade)));
     const best = top.slice(0, 3).map(it => it.name).join(", ") + (top.length > 3 ? ` +${top.length - 3}` : "");
     return `<button class="group" ${attr}><span class="top"><span class="gname">${esc(title)}</span><span class="gavg">${avg.toFixed(2)} · ${its.length}</span></span>
