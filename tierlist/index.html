@@ -189,9 +189,9 @@ function go(on, scroll = true) {
 function render() {
   const { items, tags, tagCount } = DATA;
   // Several tags can be on at once; an item shows if it has any of them (user asked 2026-12-16).
-  // Tags on just one thing (most creators) stay out of the row unless asked for; clicking a tag
+  // Tags on three things or fewer stay behind "+N more" unless asked for (user, 2026-12-16); clicking a tag
   // on a tile turns it on either way.
-  const listed = DATA.byCount.filter(t => state.allTags || tagCount[t] >= 2 || state.on.includes(t));
+  const listed = DATA.byCount.filter(t => state.allTags || tagCount[t] > 3 || state.on.includes(t));
   const hidden = tags.length - listed.length;
   $("chips").innerHTML = `<button class="chip${state.on.length ? "" : " on"}" data-t="">everything<span class="n">${items.length}</span></button>` +
     listed.map(t => `<button class="chip${state.on.includes(t) ? " on" : ""}" data-t="${esc(t)}">${esc(t)}<span class="n">${tagCount[t]}</span></button>`).join("") +
