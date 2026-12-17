@@ -218,7 +218,8 @@ function render() {
     return `<div class="tier${row.length ? "" : " empty"}"><div class="head" style="background:${t.colour}"><b>${esc(t.label)}</b><small>${row.length}</small></div><div class="items">${tiles}</div></div>`;
   }).join("");
 
-  $("overall").innerHTML = spread(shown);
+  // The bar follows the search too (user, 2026-12-16), even though search only dims tiles.
+  $("overall").innerHTML = spread(words.length ? shown.filter(hits) : shown);
 
   $("tagcards").innerHTML = DATA.byCount.filter(t => tagCount[t] >= 3).map(t => card(t, items.filter(it => it.tags.includes(t)), `data-t="${esc(t)}"`)).join("");
 }
