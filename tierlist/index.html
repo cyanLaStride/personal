@@ -133,10 +133,10 @@
 <script>
 // Tier colours come from a 2D grid: quality 1-5 (x) by interesting no/yes (y), blended in OKLab.
 // Corners: boring+bad = red, interesting+bad = violet #a64dff, excellent = cyan. 4 = (1,2)+(2,2), 6 = (4,1)+(4,2).
-// 6 was darkened by hand to #2fa8d8 (the blend, #85d5e5, sat too close to 7; user 2026-12-16).
+// 6 is set by hand to #00b0b0, a darker cyan: the blend (#85d5e5) was too close to 7, and a sky blue (#2fa8d8) too close to 5 (user 2026-12-16).
 const TIERS = [
   { grade: 7, label: "7", colour: "#00ffff" },
-  { grade: 6, label: "6", colour: "#2fa8d8" },
+  { grade: 6, label: "6", colour: "#00b0b0" },
   { grade: 5, label: "5", colour: "#8dafff" },
   { grade: 4, label: "4", colour: "#a36bff" },
   { grade: 3, label: "3", colour: "#c2a390" },
