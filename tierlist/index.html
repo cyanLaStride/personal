@@ -76,6 +76,31 @@
   .bar.overall { margin-bottom: 8px; }
   .best { font-size: 13px; color: var(--muted); }
 
+  /* Tabs: the tier list, or the same things counted by release year */
+  .tabs { display: flex; gap: 0; margin: 0 0 12px; border-bottom: 1px solid var(--teal); }
+  .tab { background: #000; border: 1px solid var(--teal); border-bottom: none; padding: 5px 14px; cursor: pointer; margin-bottom: -1px; }
+  .tab + .tab { border-left: none; }
+  .tab:hover { color: var(--hover); }
+  .tab.on { background: var(--teal); color: #fff; }
+
+  /* By year: one stacked column per year, 7 on top */
+  .years { border: 3px solid var(--teal); padding: 10px 10px 4px; }
+  .yscroll { overflow-x: auto; }
+  .yplot { display: flex; align-items: flex-end; gap: 2px; height: 320px; min-width: calc(var(--n) * 8px); border-bottom: 1px solid var(--muted); }
+  .ycol { flex: 1 1 0; height: 100%; display: flex; flex-direction: column-reverse; gap: 2px; cursor: pointer; background: none; border: none; padding: 0; min-width: 0; }
+  .ycol span { display: block; width: 100%; flex: none; }
+  .ycol span:last-child { border-radius: 4px 4px 0 0; }
+  .ycol:hover span, .ycol.sel span { filter: brightness(1.25); }
+  .ycol.sel { outline: 1px solid var(--hover); outline-offset: 1px; }
+  .yaxis { display: flex; gap: 2px; min-width: calc(var(--n) * 8px); height: 18px; font-size: 12px; color: var(--muted); }
+  .yaxis span { flex: 1 1 0; min-width: 0; position: relative; }
+  .yaxis b { font-weight: 400; position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+  .ytip { position: fixed; pointer-events: none; background: #000; border: 1px solid var(--teal); padding: 6px 9px; font-size: 13px; max-width: 280px; z-index: 5; }
+  .ytip .muted, .ymiss { color: var(--muted); }
+  .ylist { margin-top: 12px; }
+  .ylist .items { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ylist .items .item { border-left-width: 6px; }
+
   footer { margin-top: 24px; color: var(--muted); font-size: 14px; }
   .err { border: 3px solid var(--red); padding: 10px 14px; }
 </style>
@@ -92,9 +117,12 @@
     <select id="order"><option value="az">a–z</option><option value="list">as listed</option></select></span>
 </div>
 <div class="chips" id="chips"></div>
+<div class="tabs" id="tabs"><button class="tab on" data-view="tiers">tier list</button><button class="tab" data-view="years">by year</button></div>
 <p class="count" id="count"></p>
 <div class="bar overall" id="overall"></div>
 <div class="tiers" id="tiers"></div>
+<div class="years" id="years" hidden></div>
+<div class="ytip" id="ytip" hidden></div>
 
 <h2>by tag</h2>
 <p class="count">average score, and how the scores spread from 7 (left) to 1, for every tag with at least three things in it. click one to see just that tier list.</p>
@@ -144,7 +172,7 @@ function parseCSV(text) {
 function readItems(rows) {
   const items = [], byKey = new Map(), headings = [];
   let heading = null;
-  rows.slice(1).forEach(([grade, name, tags]) => {
+  rows.slice(1).forEach(([grade, name, tags, year]) => {
     grade = (grade || "").trim(); name = (name || "").trim();
     if (!name) return;
     if (!grade) { heading = /^other\b/i.test(name) ? null : name; return; }
@@ -153,8 +181,9 @@ function readItems(rows) {
     if (heading && !headings.includes(heading)) headings.push(heading);
     const t = (heading ? [heading] : []).concat((tags || "").split(",").map(x => x.trim()).filter(Boolean));
     const key = name.toLowerCase() + "|" + g;
-    if (byKey.has(key)) { const it = byKey.get(key); it.tags = [...new Set([...it.tags, ...t])]; return; }
-    const it = { name, grade: g, tags: [...new Set(t)], pos: items.length };
+    const y = parseInt(year, 10) || null;
+    if (byKey.has(key)) { const it = byKey.get(key); it.tags = [...new Set([...it.tags, ...t])]; it.year = it.year || y; return; }
+    const it = { name, grade: g, tags: [...new Set(t)], pos: items.length, year: y };
     byKey.set(key, it); items.push(it);
   });
   // Tag order: headings in sheet order, then what kind of thing it is, then the rest a–z.
@@ -172,7 +201,7 @@ function readItems(rows) {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let DATA = { items: [], tags: [], byCount: [], tagCount: {} };
-const state = { on: [], q: "", showTags: true, order: "az", allTags: false };
+const state = { on: [], q: "", showTags: true, order: "az", allTags: false, view: "tiers", year: null };
 
 // Links name the tags that are on: #/Marvel/show
 function readHash() {
@@ -219,7 +248,12 @@ function render() {
   }).join("");
 
   // The bar follows the search too (user, 2026-12-16), even though search only dims tiles.
-  $("overall").innerHTML = spread(words.length ? shown.filter(hits) : shown);
+  const inView = words.length ? shown.filter(hits) : shown;
+  $("overall").innerHTML = spread(inView);
+  $("tiers").hidden = state.view !== "tiers";
+  $("years").hidden = state.view !== "years";
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.view === state.view));
+  if (state.view === "years") renderYears(inView);
 
   $("tagcards").innerHTML = DATA.byCount.filter(t => tagCount[t] >= 3).map(t => card(t, items.filter(it => it.tags.includes(t)), `data-t="${esc(t)}"`)).join("");
 }
@@ -229,6 +263,47 @@ const spread = its => TIERS.map(t => {
   const n = its.filter(it => it.grade === t.grade).length;
   return n ? `<span style="width:${100 * n / its.length}%;background:${t.colour}" title="${n} at ${t.label}"></span>` : "";
 }).join("");
+
+// By year: a column per release year from the oldest to the newest thing shown (empty years
+// included, so the axis is real time), stacked by score with 7 on top. Click a year to list it.
+let YEARCOLS = [];
+function renderYears(its) {
+  const dated = its.filter(it => it.year), missing = its.length - dated.length;
+  if (!dated.length) { $("years").innerHTML = `<p class="ymiss">nothing here has a release year.</p>`; return; }
+  const lo = Math.min(...dated.map(it => it.year)), hi = Math.max(...dated.map(it => it.year));
+  YEARCOLS = [];
+  for (let y = lo; y <= hi; y++) YEARCOLS.push({ y, its: dated.filter(it => it.year === y) });
+  const most = Math.max(...YEARCOLS.map(c => c.its.length));
+  const step = hi - lo > 40 ? 10 : hi - lo > 12 ? 5 : 1;
+  const cols = YEARCOLS.map((c, i) => {
+    const segs = TIERS.slice().reverse().map(t => {
+      const n = c.its.filter(it => it.grade === t.grade).length;
+      return n ? `<span style="height:calc(${100 * n / most}% - 2px);background:${t.colour}"></span>` : "";
+    }).join("");
+    return `<button class="ycol${state.year === c.y ? " sel" : ""}" data-i="${i}" aria-label="${c.y}: ${c.its.length}">${segs}</button>`;
+  }).join("");
+  const axis = YEARCOLS.map(c => `<span>${c.y % step === 0 ? `<b>${c.y}</b>` : ""}</span>`).join("");
+  const sel = YEARCOLS.find(c => c.y === state.year);
+  const list = sel && sel.its.length ? `<div class="ylist"><p class="count">${sel.y} · ${sel.its.length} · average ${(sel.its.reduce((s, it) => s + it.grade, 0) / sel.its.length).toFixed(2)}</p><div class="items">` +
+    sel.its.slice().sort((a, b) => b.grade - a.grade || a.name.localeCompare(b.name)).map(it => `<span class="item" style="border-left-color:${colourOf(it.grade)}">${esc(it.name)}<span class="from">${it.grade}</span></span>`).join("") + `</div></div>` : "";
+  $("years").innerHTML = `<div class="yscroll" style="--n:${YEARCOLS.length}"><div class="yplot">${cols}</div><div class="yaxis">${axis}</div></div>` +
+    (missing ? `<p class="count ymiss">${missing} without a release year</p>` : "") + list;
+  // On a narrow screen the chart scrolls sideways; start at the recent end, where most things are.
+  const sc = $("years").querySelector(".yscroll"), keep = renderYears.left;
+  requestAnimationFrame(() => sc.scrollLeft = state.year && keep != null ? keep : sc.scrollWidth);
+  sc.onscroll = () => renderYears.left = sc.scrollLeft;
+}
+function yearTip(e) {
+  const b = e.target.closest(".ycol"), tip = $("ytip");
+  if (!b) { tip.hidden = true; return; }
+  const c = YEARCOLS[+b.dataset.i];
+  const avg = c.its.length ? ` · average ${(c.its.reduce((s, it) => s + it.grade, 0) / c.its.length).toFixed(2)}` : "";
+  const names = c.its.slice().sort((a, b) => b.grade - a.grade).slice(0, 8).map(it => `${it.grade} ${esc(it.name)}`).join("<br>");
+  tip.innerHTML = `<b>${c.y}</b> <span class="muted">· ${c.its.length}${avg}</span>` + (names ? `<br>${names}` : "") + (c.its.length > 8 ? `<br><span class="muted">+${c.its.length - 8} more</span>` : "");
+  tip.hidden = false;
+  const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + "px"; tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 12) + "px";
+}
 
 // One summary card: average, how the scores spread, and the best of them.
 function card(title, its, attr) {
@@ -248,6 +323,10 @@ $("chips").addEventListener("click", e => {
 });
 $("tiers").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) toggle(b.dataset.t); });
 $("tagcards").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) go([b.dataset.t]); });
+$("tabs").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (b) { state.view = b.dataset.view; render(); } });
+$("years").addEventListener("mousemove", yearTip);
+$("years").addEventListener("mouseleave", () => $("ytip").hidden = true);
+$("years").addEventListener("click", e => { const b = e.target.closest(".ycol"); if (b) { const y = YEARCOLS[+b.dataset.i].y; state.year = state.year === y ? null : y; render(); } });
 $("q").addEventListener("input", e => { state.q = e.target.value; render(); });
 $("showFrom").addEventListener("change", e => { state.showTags = e.target.checked; render(); });
 $("order").addEventListener("change", e => { state.order = e.target.value; render(); });
@@ -266,6 +345,12 @@ function load(url, opts, ms) {
 }
 load(SHEET + "&t=" + Math.floor(Date.now() / 60000), {}, 8000)
   .catch(() => load("data.csv", { cache: "no-cache" }, 15000))
+  // Release years: a "year" column in the sheet wins; otherwise years.csv beside the page.
+  .then(d => fetch("years.csv", { cache: "no-cache" }).then(r => r.ok ? r.text() : "").catch(() => "").then(text => {
+    const y = new Map(parseCSV(text).slice(1).map(([n, yr]) => [(n || "").trim().toLowerCase(), parseInt(yr, 10)]));
+    d.items.forEach(it => { if (!it.year) it.year = y.get(it.name.toLowerCase()) || null; });
+    return d;
+  }))
   .then(d => { DATA = d; readHash(); render(); })
   .catch(err => { $("tiers").outerHTML = `<p class="err">couldn't load the scores (${esc(err.message)}).</p>`; });
 </script>
