@@ -101,14 +101,15 @@
 <footer><a href="../index.html">Back</a></footer>
 
 <script>
-// Tier labels and colours, top (7) to bottom (1): cyan for the best down to the site's red.
+// Tier colours come from a 2D grid: quality 1-5 (x) by interesting no/yes (y), blended in OKLab.
+// Corners: boring+bad = red, interesting+bad = violet #a64dff, excellent = cyan. 4 = (1,2)+(2,2), 6 = (4,1)+(4,2).
 const TIERS = [
   { grade: 7, label: "7", colour: "#00ffff" },
-  { grade: 6, label: "6", colour: "#00c4c4" },
-  { grade: 5, label: "5", colour: "#008282" },
-  { grade: 4, label: "4", colour: "#8a9a9a" },
-  { grade: 3, label: "3", colour: "#c06060" },
-  { grade: 2, label: "2", colour: "#d62a2a" },
+  { grade: 6, label: "6", colour: "#85d5e5" },
+  { grade: 5, label: "5", colour: "#8dafff" },
+  { grade: 4, label: "4", colour: "#a36bff" },
+  { grade: 3, label: "3", colour: "#c2a390" },
+  { grade: 2, label: "2", colour: "#d76e58" },
   { grade: 1, label: "1", colour: "#e00707" },
 ];
 const colourOf = g => (TIERS.find(t => t.grade === g) || {}).colour || "#555";
