@@ -972,22 +972,21 @@ let printOn;
 try { printOn = JSON.parse(localStorage.getItem("powercreep-printings-on")); } catch (e) {}
 if (!printOn || typeof printOn !== "object") printOn = { new: true, reprint: true, ub: true, std: true };
 // A segment is one combination of ticked categories. One category is a solid colour, several are
-// diagonal stripes of each colour, none is grey. Order, bottom to top, so that segments sharing a
-// colour touch: new cards (plain, UB, UB + Standard, Standard), then reprints mirrored (Standard,
-// UB + Standard, UB, plain). All the Standard segments form one band across the new/reprint line,
-// and the UB ones sit beside it. Unticking a box merges combinations; each keeps its first place,
-// and printings in nothing ticked go grey on top.
-const PRINT_ORDER = [["new", 0, 0], ["new", 1, 0], ["new", 1, 1], ["new", 0, 1],
-                     ["reprint", 0, 1], ["reprint", 1, 1], ["reprint", 1, 0], ["reprint", 0, 0]];
+// diagonal stripes of each colour, none is grey. Order, bottom to top (user: UB on top), so that
+// segments sharing a colour touch: new, new + Standard, reprint + Standard, reprint, grey, then
+// the Universes Beyond group: reprint + UB, reprint + UB + Standard, new + UB + Standard, new + UB.
+// Unticking a box merges combinations; each keeps its first place.
+const PRINT_ORDER = [["new", 0, 0], ["new", 0, 1], ["reprint", 0, 1], ["reprint", 0, 0], "rest",
+                     ["reprint", 1, 0], ["reprint", 1, 1], ["new", 1, 1], ["new", 1, 0]];
 function printCombos() {
   const out = [];
-  for (const [base, ub, std] of PRINT_ORDER) {
-    const cats = [base, ub && "ub", std && "std"].filter(k => k && printOn[k]);
+  for (const o of PRINT_ORDER) {
+    if (o === "rest") { out.push({ key: "", cats: [] }); continue; }
+    const [base, ub, std] = o, cats = [base, ub && "ub", std && "std"].filter(k => k && printOn[k]);
     if (!cats.length) continue;
     const key = PSERIES.filter(s => cats.includes(s.key)).map(s => s.key).join("+");
     if (!out.some(c => c.key === key)) out.push({ key, cats: PSERIES.filter(s => cats.includes(s.key)) });
   }
-  out.push({ key: "", cats: [] });
   return out;
 }
 function comboOf(f) {
