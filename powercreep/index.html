@@ -168,6 +168,12 @@
            background: var(--panel-2); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
   .pchip.dragging { opacity: .6; outline: 1px dashed var(--accent); cursor: grabbing; }
   .pchip .restlab { display: inline-flex; gap: 7px; align-items: center; }
+  .printout { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 34px; margin: 0 0 10px; padding: 6px 8px;
+              border: 1px dashed var(--line); font-size: 13px; }
+  .printout .outlab { color: var(--muted); }
+  .printout .outhint { color: var(--muted); font-style: italic; }
+  .printout .pchip { opacity: .75; text-decoration: line-through; }
+  .printzones.dropping .printout { border-color: var(--accent); }
   .grip { background: none; border: 0; color: var(--muted); cursor: grab; padding: 0 4px; font-size: 14px; line-height: 1; }
   .smalls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
   .smalls .chart { margin: 0; }
@@ -1003,7 +1009,7 @@ const printRank = k => printOrder.indexOf(k);
 function printCombos() {
   const out = [{ key: "", cats: [] }];
   for (const base of ["new", "reprint"]) for (const ub of [0, 1]) for (const std of [0, 1]) for (const plain of [0, 1]) {
-    const keys = [base, ub ? "ub" : "nonub", std ? "std" : "nonstd", plain && "base"].filter(k => k && printOn[k]);
+    const keys = [base, ub ? "ub" : "nonub", std ? "std" : "nonstd", plain && "base"].filter(k => k && printColoured(k));
     const cats = PSERIES.filter(s => keys.includes(s.key)).sort((x, y) => printRank(x.key) - printRank(y.key));
     const key = PSERIES.filter(s => keys.includes(s.key)).map(s => s.key).join("+");
     if (keys.length && !out.some(c => c.key === key)) out.push({ key, cats });
@@ -1015,15 +1021,26 @@ function printCombos() {
     return a.length - b.length;
   });
 }
+// Categories dragged into "Leave out": any printing in one of them is dropped from the chart
+// entirely (user, 2026-12-18). "rest" there drops printings in none of the ticked categories.
+let printOut;
+try { printOut = new Set((JSON.parse(localStorage.getItem("powercreep-printings-out")) || []).filter(k => PRINT_KEYS.includes(k))); }
+catch (e) { printOut = new Set(); }
+const printColoured = k => printOn[k] && !printOut.has(k);
 function comboOf(f) {
-  return PSERIES.filter(s => printOn[s.key] && s.has(f)).map(s => s.key).join("+");
+  return PSERIES.filter(s => printColoured(s.key) && s.has(f)).map(s => s.key).join("+");
 }
+const printLeftOut = f => [...printOut].some(k => k === "rest" ? comboOf(f) === "" : PSERIES.find(s => s.key === k).has(f));
 const comboLabel = c => c.cats.length ? c.cats.map(s => s.label).join(" + ") : "Everything else";
 const comboCss = c => !c.cats.length ? REST_COLOR : c.cats.length === 1 ? c.cats[0].color
   : `repeating-linear-gradient(135deg, ${c.cats.map((s, i) => `${s.color} ${i * 4}px ${(i + 1) * 4}px`).join(", ")})`;
 function printSegments(r) {
   const out = { year: r.year };
-  for (const f in r.c) { const k = comboOf(+f); out[k] = (out[k] || 0) + r.c[f]; }
+  out.leftOut = 0;
+  for (const f in r.c) {
+    if (printLeftOut(+f)) { out.leftOut += r.c[f]; continue; }
+    const k = comboOf(+f); out[k] = (out[k] || 0) + r.c[f];
+  }
   return out;
 }
 
@@ -1144,20 +1161,20 @@ function chartsView() {
   const rows = P.rows.map(printSegments);
   const combos = printCombos().filter(c => rows.some(r => r[c.key]));
   const val = (r, c) => r[c.key] || 0, total = r => combos.reduce((t, c) => t + val(r, c), 0), all = rows.reduce((t, r) => t + total(r), 0);
+  const leftOut = rows.reduce((t, r) => t + r.leftOut, 0);
   const asof = new Date(P.asof + "T12:00").toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
   app.innerHTML = `<div class="viz-root">
     <h1>printings by year</h1>
-    <p class="lead">Every paper printing of every Magic card, ${all.toLocaleString()} in all, by the year it came out.
+    <p class="lead">Every paper printing of every Magic card, ${all.toLocaleString()} ${leftOut ? `shown (${leftOut.toLocaleString()} left out)` : "in all"}, by the year it came out.
       Each set, promo and alternate art counts separately. Tokens, art cards, oversized cards and digital-only cards aren't counted.
       Scryfall data as of ${asof}, so ${rows[rows.length - 1].year} is a partial year.</p>
     <div class="chart">
-      <div class="legend printpick" aria-label="Categories, from the bottom of each bar to the top. Drag to reorder, or use the arrow keys on a handle.">${printOrder.map(k => {
-        const s = PSERIES.find(q => q.key === k), name = s ? s.label : "Everything else";
-        const grip = `<button class="grip" data-chip-grip="${k}" aria-label="Move ${name}; left and right arrow keys">⠿</button>`;
-        return s ? `<span class="pchip" data-chip="${k}">${grip}<label title="${s.note}"><input type="checkbox" data-print="${s.key}" ${printOn[s.key] ? "checked" : ""}><i class="swatch" style="background:${printOn[s.key] ? s.color : "transparent"};outline:1px solid ${s.color}"></i>${s.label}</label></span>`
-          : `<span class="pchip" data-chip="rest">${grip}<span class="restlab"><i class="swatch" style="background:${REST_COLOR}"></i>Everything else</span></span>`;
-      }).join("")}</div>
-      <p>Drag the categories to reorder the bars: leftmost is the bottom. Tick a category to give it its colour; printings in none of the ticked ones are grey. <b>Striped</b> segments are in more than one:
+      <div class="printzones">
+      <div class="legend printpick" data-zone="in" aria-label="Categories, from the bottom of each bar to the top. Drag to reorder, or use the arrow keys on a handle.">${printOrder.filter(k => !printOut.has(k)).map(printChip).join("")}</div>
+      <div class="printout" data-zone="out" aria-label="Left out of the chart">
+        <span class="outlab">Leave out:</span>${[...printOut].map(printChip).join("") || `<span class="outhint">drag a category here to drop its printings from the chart</span>`}</div>
+      </div>
+      <p>Drag the categories to reorder the bars: leftmost is the bottom. Drag one into <b>Leave out</b> to drop every printing in it from the chart, and back out to restore it. Tick a category to give it its colour; printings in none of the ticked ones are grey. <b>Striped</b> segments are in more than one:
         blue and gold stripes are new cards printed into Standard, for example. Printed into Standard means printed in an expansion or core set,
         the sets that entered Standard when they came out (before Standard began in 1995, every such set counts). Universes Beyond means printed in a UB product
         (including the D&amp;D sets), so Sol Ring in a Lord of the Rings deck is a UB reprint. New cards counts one printing per card, its first; if it debuted in several looks, the regular one is new and the others count as reprints. Base printing is a card's regular look, without alternate art, special frames or foils, promo stamps or Secret Lair. Non-UB and Non-Standard are the opposites; they start unticked, since ticking a category and its opposite stripes every printing.</p>
@@ -1170,55 +1187,79 @@ function chartsView() {
       </table></div></details>
   </div>`;
   drawStack(document.getElementById("stack"), rows, combos);
-  setupPrintDrag(app.querySelector(".printpick"));
+  setupPrintDrag(app.querySelector(".printzones"));
 }
 
-function savePrintOrder(order, focusKey) {
-  printOrder = order;
-  try { localStorage.setItem("powercreep-printings-order", JSON.stringify(printOrder)); } catch (e) {}
+function printChip(k) {
+  const s = PSERIES.find(q => q.key === k), name = s ? s.label : "Everything else";
+  const grip = `<button class="grip" data-chip-grip="${k}" aria-label="Move ${name}; left and right arrow keys reorder, down leaves it out, up brings it back">⠿</button>`;
+  return s ? `<span class="pchip" data-chip="${k}">${grip}<label title="${s.note}"><input type="checkbox" data-print="${s.key}" ${printOn[s.key] ? "checked" : ""}><i class="swatch" style="background:${printOn[s.key] ? s.color : "transparent"};outline:1px solid ${s.color}"></i>${s.label}</label></span>`
+    : `<span class="pchip" data-chip="rest">${grip}<span class="restlab"><i class="swatch" style="background:${REST_COLOR}"></i>Everything else</span></span>`;
+}
+function savePrintZones(order, out, focusKey) {
+  printOrder = order; printOut = new Set(out);
+  try {
+    localStorage.setItem("powercreep-printings-order", JSON.stringify(printOrder));
+    localStorage.setItem("powercreep-printings-out", JSON.stringify([...printOut]));
+  } catch (e) {}
   rerender();
   if (focusKey) app.querySelector(`[data-chip-grip="${focusKey}"]`)?.focus();
 }
-// Drag a chip (mouse or touch) to move it; a click that ends a drag doesn't toggle its checkbox.
-function setupPrintDrag(legend) {
+// Drag a chip (mouse or touch) to reorder it or move it between the stack row and "Leave out";
+// a click that ends a drag doesn't toggle its checkbox.
+function setupPrintDrag(zones) {
+  const inZone = zones.querySelector('[data-zone="in"]'), outZone = zones.querySelector('[data-zone="out"]');
   let drag = null;
-  legend.addEventListener("pointerdown", e => {
+  zones.addEventListener("pointerdown", e => {
     const chip = e.target.closest(".pchip");
     if (!chip || e.target.matches("input") || e.button > 0) return;
     drag = { chip, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
   });
-  legend.addEventListener("pointermove", e => {
+  zones.addEventListener("pointermove", e => {
     if (!drag) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
     // Capture only once it's a drag, so a plain click still reaches the checkbox's label.
     if (!drag.moved) { drag.moved = true; try { drag.chip.setPointerCapture(drag.id); } catch (err) {} drag.chip.classList.add("dragging"); }
+    const r = outZone.getBoundingClientRect();
+    const zone = e.clientY >= r.top - 4 ? outZone : inZone;
+    zone.querySelector(".outhint")?.remove();
     // Put the chip before the first other chip whose centre is past the pointer, row by row.
-    const others = [...legend.querySelectorAll(".pchip")].filter(c => c !== drag.chip);
+    const others = [...zone.querySelectorAll(".pchip")].filter(c => c !== drag.chip);
     const before = others.find(c => {
-      const r = c.getBoundingClientRect();
-      return e.clientY < r.top ? true : e.clientY <= r.bottom && e.clientX < r.left + r.width / 2;
+      const b = c.getBoundingClientRect();
+      return e.clientY < b.top ? true : e.clientY <= b.bottom && e.clientX < b.left + b.width / 2;
     });
-    legend.insertBefore(drag.chip, before || null);
+    zone.insertBefore(drag.chip, before || null);
+    zones.classList.toggle("dropping", zone === outZone);
   });
+  const keys = zone => [...zone.querySelectorAll(".pchip")].map(c => c.dataset.chip);
   const end = () => {
     if (!drag) return;
     const moved = drag.moved;
     drag.chip.classList.remove("dragging");
+    zones.classList.remove("dropping");
     drag = null;
     if (!moved) return;
-    legend.addEventListener("click", ev => { ev.preventDefault(); ev.stopPropagation(); }, { capture: true, once: true });
-    savePrintOrder([...legend.querySelectorAll(".pchip")].map(c => c.dataset.chip));
+    zones.addEventListener("click", ev => { ev.preventDefault(); ev.stopPropagation(); }, { capture: true, once: true });
+    // Left-out chips keep a place in the order, after the shown ones, for when they come back.
+    savePrintZones([...keys(inZone), ...keys(outZone)], keys(outZone));
   };
-  legend.addEventListener("pointerup", end);
-  legend.addEventListener("pointercancel", end);
-  legend.addEventListener("keydown", e => {
+  zones.addEventListener("pointerup", end);
+  zones.addEventListener("pointercancel", end);
+  zones.addEventListener("keydown", e => {
     const k = e.target.dataset.chipGrip;
-    if (!k || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    if (!k || !["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp"].includes(e.key)) return;
     e.preventDefault();
-    const order = [...printOrder], i = order.indexOf(k), j = i + (e.key === "ArrowRight" ? 1 : -1);
-    if (j < 0 || j >= order.length) return;
-    [order[i], order[j]] = [order[j], order[i]];
-    savePrintOrder(order, k);
+    const out = new Set(printOut);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (e.key === "ArrowDown") out.add(k); else out.delete(k);
+      return savePrintZones(printOrder, [...out], k);
+    }
+    const row = out.has(k) ? [...out] : printOrder.filter(q => !out.has(q)), i = row.indexOf(k), j = i + (e.key === "ArrowRight" ? 1 : -1);
+    if (j < 0 || j >= row.length) return;
+    [row[i], row[j]] = [row[j], row[i]];
+    if (out.has(k)) return savePrintZones(printOrder, row, k);
+    savePrintZones([...row, ...printOrder.filter(q => out.has(q))], [...out], k);
   });
 }
 
