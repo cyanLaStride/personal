@@ -968,8 +968,8 @@ function unbeatenView() {
 // Each year holds counts by flag set: 1 = new card, 2 = printed in a Universes Beyond product, 8 = base printing, 4 = printed into Standard (expansion or core set).
 // Fixed order: a category keeps its colour whatever is switched off.
 const PSERIES = [
-  { key: "new", color: "var(--s1)", label: "New cards", note: "a card's first printing", has: f => f & 1 },
-  { key: "reprint", color: "var(--s2)", label: "Reprints", note: "any later printing, including promos and alternate art", has: f => !(f & 1) },
+  { key: "new", color: "var(--s1)", label: "New cards", note: "one printing per card: its first, the regular version if it debuted in several looks", has: f => f & 1 },
+  { key: "reprint", color: "var(--s2)", label: "Reprints", note: "every other printing, including alternate versions in the card's debut set", has: f => !(f & 1) },
   { key: "ub", color: "var(--s3)", label: "Universes Beyond", note: "printed in a Universes Beyond product", has: f => f & 2 },
   { key: "std", color: "var(--s4)", label: "Printed into Standard", note: "printed in an expansion or core set, the sets that go into Standard", has: f => f & 4 },
   // Inverses (user, 2026-12-18). Pale yellow and bright cyan: the pair furthest (OKLab, incl. colour-blind sims, worst ΔE 19) from every other chart colour.
@@ -1160,7 +1160,7 @@ function chartsView() {
       <p>Drag the categories to reorder the bars: leftmost is the bottom. Tick a category to give it its colour; printings in none of the ticked ones are grey. <b>Striped</b> segments are in more than one:
         blue and gold stripes are new cards printed into Standard, for example. Printed into Standard means printed in an expansion or core set,
         the sets that entered Standard when they came out (before Standard began in 1995, every such set counts). Universes Beyond means printed in a UB product
-        (including the D&amp;D sets), so Sol Ring in a Lord of the Rings deck is a UB reprint. Base printing is a card's regular look, without alternate art, special frames or foils, promo stamps or Secret Lair. Non-UB and Non-Standard are the opposites; they start unticked, since ticking a category and its opposite stripes every printing.</p>
+        (including the D&amp;D sets), so Sol Ring in a Lord of the Rings deck is a UB reprint. New cards counts one printing per card, its first; if it debuted in several looks, the regular one is new and the others count as reprints. Base printing is a card's regular look, without alternate art, special frames or foils, promo stamps or Secret Lair. Non-UB and Non-Standard are the opposites; they start unticked, since ticking a category and its opposite stripes every printing.</p>
       <div id="stack"></div>
     </div>
     <details class="deckform"><summary>Show the numbers as a table</summary>
