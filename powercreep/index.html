@@ -172,7 +172,7 @@
          border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.5); max-width: 320px; }
   .tip .hd { color: var(--muted); margin-bottom: 4px; }
   .tiprow { display: flex; gap: 8px; align-items: center; }
-  .tiprow .key { width: 12px; height: 2px; border-radius: 1px; flex: none; }
+  .tiprow .key { width: 10px; height: 10px; border-radius: 2px; flex: none; }
   .tiprow b { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
   .tiprow span:last-child { color: var(--muted); }
   /* Best-stats tab: mana value down the side, colours across. */
@@ -960,25 +960,40 @@ function unbeatenView() {
 
 // ---- Charts: every paper printing of every card, by release year (scripts/printings.py) ----
 // Each year holds counts by flag set: 1 = new card, 2 = Universes Beyond, 4 = printed into Standard (expansion or core set).
-// Fixed order, bottom to top: a category keeps its colour whatever is switched off.
+// Fixed order: a category keeps its colour whatever is switched off.
 const PSERIES = [
   { key: "new", color: "var(--s1)", label: "New cards", note: "a card's first printing", has: f => f & 1 },
   { key: "reprint", color: "var(--s2)", label: "Reprints", note: "any later printing, including promos and alternate art", has: f => !(f & 1) },
   { key: "ub", color: "var(--s3)", label: "Universes Beyond", note: "cards that first came out in a Universes Beyond product", has: f => f & 2 },
   { key: "std", color: "var(--s4)", label: "Printed into Standard", note: "printed in an expansion or core set, the sets that go into Standard", has: f => f & 4 },
 ];
-const REST = { key: "rest", color: "var(--s0)", label: "Everything else" };
-// When categories overlap, a printing takes the colour of the first ticked one in this order.
-const PRIORITY = ["ub", "std", "new", "reprint"];
+const REST_COLOR = "var(--s0)";
 let printOn;
 try { printOn = JSON.parse(localStorage.getItem("powercreep-printings-on")); } catch (e) {}
 if (!printOn || typeof printOn !== "object") printOn = { new: true, reprint: true, ub: true, std: true };
-function printSegments(r) {
-  const out = { new: 0, reprint: 0, ub: 0, std: 0, rest: 0, year: r.year };
-  for (const f in r.c) {
-    const k = PRIORITY.find(k => printOn[k] && PSERIES.find(s => s.key === k).has(+f));
-    out[k || "rest"] += r.c[f];
+// A segment is one combination of ticked categories. One category is a solid colour, several are
+// diagonal stripes of each colour, none is grey. Order, bottom to top: new cards, then reprints,
+// then printings in neither ticked; within each, plain first, then UB, Standard, both.
+function printCombos() {
+  const on = k => printOn[k], out = [];
+  for (const base of ["new", "reprint", null]) for (const ub of [0, 1]) for (const std of [0, 1]) {
+    const cats = [base, ub && "ub", std && "std"].filter(k => k && on(k));
+    if ((base && !on(base)) || (ub && !on("ub")) || (std && !on("std"))) continue;
+    const key = cats.join("+");
+    if (!out.some(c => c.key === key)) out.push({ key, cats: cats.map(k => PSERIES.find(s => s.key === k)) });
   }
+  // Printings whose base category is unticked fall back to the matching combo without it.
+  return out.sort((a, b) => (a.cats.length ? 0 : 1) - (b.cats.length ? 0 : 1));
+}
+function comboOf(f) {
+  return PSERIES.filter(s => printOn[s.key] && s.has(f)).map(s => s.key).join("+");
+}
+const comboLabel = c => c.cats.length ? c.cats.map(s => s.label).join(" + ") : "Everything else";
+const comboCss = c => !c.cats.length ? REST_COLOR : c.cats.length === 1 ? c.cats[0].color
+  : `repeating-linear-gradient(135deg, ${c.cats.map((s, i) => `${s.color} ${i * 4}px ${(i + 1) * 4}px`).join(", ")})`;
+function printSegments(r) {
+  const out = { year: r.year };
+  for (const f in r.c) { const k = comboOf(+f); out[k] = (out[k] || 0) + r.c[f]; }
   return out;
 }
 
@@ -1021,17 +1036,26 @@ function niceTicks(max) {
 }
 const fmtK = v => v >= 1000 ? v / 1000 + "K" : String(v);
 
-function drawStack(host, rows) {
+function drawStack(host, rows, combos) {
   host.textContent = "";
-  const SER = [...PSERIES.filter(s => printOn[s.key]), REST];
   const W = host.clientWidth, H = W >= 700 ? 420 : 320, m = { l: 46, r: 10, t: 22, b: 30 };
   const pw = W - m.l - m.r, ph = H - m.t - m.b, n = rows.length;
-  const total = r => SER.reduce((t, s) => t + r[s.key], 0);
+  const val = (r, c) => r[c.key] || 0, total = r => combos.reduce((t, c) => t + val(r, c), 0);
   const ticks = niceTicks(Math.max(...rows.map(total))), top = ticks[ticks.length - 1];
   const band = pw / n, bw = Math.max(3, Math.min(28, band - 2));
   const x = i => m.l + band * (i + 0.5), y = v => m.t + ph - v / top * ph;
   const root = svg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: "img",
-    "aria-label": "Stacked column chart of card printings per release year: new cards, reprints and basic lands. Use the left and right arrow keys to read values; the same numbers are in the table below." });
+    "aria-label": "Stacked column chart of card printings per release year. Striped segments belong to more than one category. Use the left and right arrow keys to read values; the same numbers are in the table below." });
+  // One stripe pattern per multi-category segment: 4px bands of each category's colour at 45°.
+  const defs = root.appendChild(svg("defs", {}));
+  const fill = {};
+  combos.forEach((c, i) => {
+    if (c.cats.length < 2) { fill[c.key] = c.cats.length ? c.cats[0].color : REST_COLOR; return; }
+    const id = "pp" + i, w = 4 * c.cats.length;
+    const pat = defs.appendChild(svg("pattern", { id, patternUnits: "userSpaceOnUse", width: w, height: 10, patternTransform: "rotate(45)" }));
+    c.cats.forEach((s, k) => pat.appendChild(svg("rect", { x: k * 4, y: 0, width: 4, height: 10, style: `fill:${s.color}` })));
+    fill[c.key] = `url(#${id})`;
+  });
   for (const t of ticks) {
     root.appendChild(svg("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), style: `stroke:var(--${t ? "grid" : "axis"})`, "stroke-width": 1 }));
     root.appendChild(svg("text", { x: m.l - 8, y: y(t) + 4, "text-anchor": "end" }, fmtK(t)));
@@ -1039,15 +1063,15 @@ function drawStack(host, rows) {
   const every = band >= 34 ? 2 : 5;
   rows.forEach((r, i) => { if (r.year % every === 0) root.appendChild(svg("text", { x: x(i), y: H - 8, "text-anchor": "middle" }, r.year)); });
   const cols = rows.map((r, i) => {
-    const g = svg("g", {}), x0 = x(i) - bw / 2, segs = SER.filter(s => r[s.key] > 0);
+    const g = svg("g", {}), x0 = x(i) - bw / 2, segs = combos.filter(c => val(r, c) > 0);
     let base = m.t + ph;
-    segs.forEach((s, k) => {
-      const h = r[s.key] / top * ph, last = k === segs.length - 1;
+    segs.forEach((c, k) => {
+      const h = val(r, c) / top * ph, last = k === segs.length - 1;
       // A 2px gap of panel colour between segments; only the top of the stack is rounded.
       const y1 = base - h, yb = k ? base - 1 : base, yt = last ? y1 : y1 + 1;
       if (yb - yt <= 0) { base = y1; return; }
       const rad = last ? Math.min(4, bw / 2, yb - yt) : 0;
-      g.appendChild(svg("path", { style: `fill:${s.color}`,
+      g.appendChild(svg("path", { style: `fill:${fill[c.key]}`,
         d: `M${x0},${yb}V${yt + rad}Q${x0},${yt} ${x0 + rad},${yt}H${x0 + bw - rad}Q${x0 + bw},${yt} ${x0 + bw},${yt + rad}V${yb}Z` }));
       base = y1;
     });
@@ -1060,13 +1084,12 @@ function drawStack(host, rows) {
   root.appendChild(svg("text", { x: px, y: y(total(rows[peak])) - 6, "text-anchor": "middle", class: "lab" }, total(rows[peak]).toLocaleString()));
   let at = n - 1;
   const point = (i, px, py) => {
-    cols[at].style.opacity = 1;
     at = Math.max(0, Math.min(n - 1, i));
     const r = rows[at], t = total(r);
     cols.forEach((c, k) => c.style.opacity = k === at ? 1 : 0.55);
     const box = root.getBoundingClientRect();
     showTip(px ?? box.left + x(at), py ?? box.top + y(t), `${r.year}${r.year === rows[n - 1].year ? " (so far)" : ""} · ${t.toLocaleString()} printings`,
-      [...SER].reverse().map(s => [s.color, r[s.key].toLocaleString(), `${s.label} (${(t ? r[s.key] / t * 100 : 0).toFixed(0)}%)`]));
+      [...combos].reverse().filter(c => val(r, c)).map(c => [comboCss(c), val(r, c).toLocaleString(), `${comboLabel(c)} (${(val(r, c) / t * 100).toFixed(0)}%)`]));
   };
   const off = () => { cols.forEach(c => c.style.opacity = 1); hideTip(); };
   // The whole band of each year is its hover target, not just the painted column.
@@ -1088,8 +1111,9 @@ function chartsView() {
   document.title = "charts · powercreep";
   const P = window.PRINTINGS || { rows: [] };
   if (!P.rows.length) { app.innerHTML = `<p class="muted">The printing counts didn't load.</p>`; return; }
-  const rows = P.rows.map(printSegments), SER = [...PSERIES.filter(s => printOn[s.key]), REST];
-  const total = r => SER.reduce((t, s) => t + r[s.key], 0), all = rows.reduce((t, r) => t + total(r), 0);
+  const rows = P.rows.map(printSegments);
+  const combos = printCombos().filter(c => rows.some(r => r[c.key]));
+  const val = (r, c) => r[c.key] || 0, total = r => combos.reduce((t, c) => t + val(r, c), 0), all = rows.reduce((t, r) => t + total(r), 0);
   const asof = new Date(P.asof + "T12:00").toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
   app.innerHTML = `<div class="viz-root">
     <h1>printings by year</h1>
@@ -1098,20 +1122,20 @@ function chartsView() {
       Scryfall data as of ${asof}, so ${rows[rows.length - 1].year} is a partial year.</p>
     <div class="chart">
       <div class="legend printpick">${PSERIES.map(s => `<label title="${s.note}"><input type="checkbox" data-print="${s.key}" ${printOn[s.key] ? "checked" : ""}><i class="swatch" style="background:${printOn[s.key] ? s.color : "transparent"};outline:1px solid ${s.color}"></i>${s.label}</label>`).join("")}
-        <span><i class="swatch" style="background:${REST.color};width:10px;height:10px"></i>${REST.label}</span></div>
-      <p>Tick a category to give it its colour; unticked printings fall into grey. Where categories overlap, a printing takes the first ticked
-        colour in this order: Universes Beyond, Printed into Standard, New cards, Reprints. Printed into Standard means printed in an expansion or core set,
-        the sets that entered Standard when they came out (before Standard began in 1995, every such set counts). Universes Beyond means the card first came
-        out in a UB product, so Sol Ring in a Lord of the Rings deck is a reprint.</p>
+        <span><i class="swatch" style="background:${REST_COLOR};width:10px;height:10px"></i>Everything else</span></div>
+      <p>Tick a category to give it its colour; printings in none of the ticked ones are grey. <b>Striped</b> segments are in more than one:
+        blue and gold stripes are new cards printed into Standard, for example. Printed into Standard means printed in an expansion or core set,
+        the sets that entered Standard when they came out (before Standard began in 1995, every such set counts). Universes Beyond means the card first
+        came out in a UB product, so Sol Ring in a Lord of the Rings deck is a reprint.</p>
       <div id="stack"></div>
     </div>
     <details class="deckform"><summary>Show the numbers as a table</summary>
       <div class="tablewrap"><table class="datatable">
-        <thead><tr><th>Year</th>${SER.map(s => `<th>${s.label}</th>`).join("")}<th>All printings</th></tr></thead>
-        <tbody>${rows.map(r => `<tr><td>${r.year}</td>${SER.map(s => `<td>${r[s.key].toLocaleString()}</td>`).join("")}<td>${total(r).toLocaleString()}</td></tr>`).join("")}</tbody>
+        <thead><tr><th>Year</th>${combos.map(c => `<th>${comboLabel(c)}</th>`).join("")}<th>All printings</th></tr></thead>
+        <tbody>${rows.map(r => `<tr><td>${r.year}</td>${combos.map(c => `<td>${val(r, c).toLocaleString()}</td>`).join("")}<td>${total(r).toLocaleString()}</td></tr>`).join("")}</tbody>
       </table></div></details>
   </div>`;
-  drawStack(document.getElementById("stack"), rows);
+  drawStack(document.getElementById("stack"), rows, combos);
 }
 
 // ---- Best stats: the biggest creatures with no downsides, by mana value and colour ----
