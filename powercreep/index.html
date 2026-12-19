@@ -345,6 +345,7 @@
 <footer class="sitefoot"><a href="../index.html">Back</a></footer>
 
 <script src="data.js"></script>
+<script src="printings.js"></script>
 <script>
 "use strict";
 // CARDS: [name, cost, type, size, date, set index, scryfall id, colour identity, commander legal, has a back face,
@@ -954,37 +955,13 @@ function unbeatenView() {
 }
 
 
-// ---- Charts: how many cards in each category were first printed each year ----
-const chartsState = { mode: "count" };
-// Fixed order: a category keeps its colour whatever the filters do.
-const SERIES = [
-  { key: "creeps", color: "var(--s1)", label: "Powercreeps an older card", note: "Strictly better than at least one card printed before it." },
-  { key: "near", color: "var(--s2)", label: "Similar to an older card", note: "Would be strictly better than an older card but for one difference, and isn't a strict upgrade on any." },
-  { key: "later", color: "var(--s3)", label: "Since powercrept", note: "A strictly better card has been printed after it. Recent years have had less time for that." },
-  { key: "arrival", color: "var(--s4)", label: "Outclassed on arrival", note: "A strictly better card already existed, or came out alongside it." },
-  { key: "reprint", color: "var(--s5)", label: "Functional reprint", note: "Identical to an older card in everything but name." },
+// ---- Charts: every paper printing of every card, by release year (scripts/printings.py) ----
+// Fixed order, bottom to top: a segment keeps its colour whatever happens.
+const PSERIES = [
+  { key: "new", color: "var(--s1)", label: "New cards", note: "a card's first printing" },
+  { key: "reprint", color: "var(--s2)", label: "Reprints", note: "any later printing of a card, including promos and alternate art" },
+  { key: "basic", color: "var(--s0)", label: "Basic lands", note: "every printing of a basic land" },
 ];
-function yearStats() {
-  const years = {}, sets = { creeps: new Set(), near: new Set(), later: new Set(), arrival: new Set(), reprint: new Set() };
-  const row = y => years[y] || (years[y] = { year: +y, total: 0, creeps: 0, near: 0, later: 0, arrival: 0, reprint: 0 });
-  for (const p of PAIRS) {
-    if (!allowed(p)) continue;
-    const newer = CARDS[p[0]][DATE] > CARDS[p[1]][DATE];
-    if (p[2] & 16) continue;
-    if (p[2] & 8) { if (newer) sets.near.add(p[0]); }
-    else if (newer) { sets.creeps.add(p[0]); sets.later.add(p[1]); }
-    else sets.arrival.add(p[1]);
-  }
-  for (const i of sets.creeps) sets.near.delete(i);
-  for (const all of SAME) {
-    const g = all.filter(i => !gone(i));
-    const first = g.reduce((m, i) => CARDS[i][DATE] < m ? CARDS[i][DATE] : m, "9");
-    for (const i of g) if (CARDS[i][DATE] > first) sets.reprint.add(i);
-  }
-  CARDS.forEach((c, i) => { if (!gone(i)) row(year(c)).total++; });
-  for (const k in sets) for (const i of sets[k]) row(year(CARDS[i]))[k]++;
-  return Object.values(years).sort((a, b) => a.year - b.year);
-}
 
 const SVGNS = "http://www.w3.org/2000/svg";
 function svg(tag, attrs, text) {
@@ -1023,187 +1000,58 @@ function niceTicks(max) {
   for (let v = 0; v < max + step * 0.999; v += step) out.push(+v.toFixed(6));
   return out;
 }
-const share = () => chartsState.mode === "share";
-const chartVal = (r, k) => share() ? (r.total ? r[k] / r.total * 100 : 0) : r[k];
-const fmtVal = v => share() ? v.toFixed(1) + "%" : Math.round(v).toLocaleString();
-const fmtTick = v => share() ? v + "%" : v >= 1000 ? v / 1000 + "K" : String(v);
-const both = (r, k) => `${r[k].toLocaleString()} (${(r.total ? r[k] / r.total * 100 : 0).toFixed(1)}%)`;
+const fmtK = v => v >= 1000 ? v / 1000 + "K" : String(v);
 
-function axes(root, rows, m, W, H, ticks, x, y, every) {
+function drawStack(host, rows) {
+  host.textContent = "";
+  const W = host.clientWidth, H = W >= 700 ? 420 : 320, m = { l: 46, r: 10, t: 22, b: 30 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b, n = rows.length;
+  const total = r => PSERIES.reduce((t, s) => t + r[s.key], 0);
+  const ticks = niceTicks(Math.max(...rows.map(total))), top = ticks[ticks.length - 1];
+  const band = pw / n, bw = Math.max(3, Math.min(28, band - 2));
+  const x = i => m.l + band * (i + 0.5), y = v => m.t + ph - v / top * ph;
+  const root = svg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: "img",
+    "aria-label": "Stacked column chart of card printings per release year: new cards, reprints and basic lands. Use the left and right arrow keys to read values; the same numbers are in the table below." });
   for (const t of ticks) {
     root.appendChild(svg("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), style: `stroke:var(--${t ? "grid" : "axis"})`, "stroke-width": 1 }));
-    root.appendChild(svg("text", { x: m.l - 8, y: y(t) + 4, "text-anchor": "end" }, fmtTick(t)));
+    root.appendChild(svg("text", { x: m.l - 8, y: y(t) + 4, "text-anchor": "end" }, fmtK(t)));
   }
+  const every = band >= 34 ? 2 : 5;
   rows.forEach((r, i) => { if (r.year % every === 0) root.appendChild(svg("text", { x: x(i), y: H - 8, "text-anchor": "middle" }, r.year)); });
-}
-
-function drawLines(host, rows) {
-  host.textContent = "";
-  const W = host.clientWidth, H = 340, wide = W >= 700;
-  const m = { l: 46, r: wide ? 200 : 14, t: 14, b: 30 }, pw = W - m.l - m.r, ph = H - m.t - m.b, n = rows.length;
-  const ticks = niceTicks(Math.max(...rows.flatMap(r => SERIES.map(s => chartVal(r, s.key)))));
-  const top = ticks[ticks.length - 1];
-  const x = i => m.l + i * pw / (n - 1), y = v => m.t + ph - v / top * ph;
-  const root = svg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: "img",
-    "aria-label": "Line chart of cards per year in each category. Use the left and right arrow keys to read values; the same numbers are in the table below." });
-  axes(root, rows, m, W, H, ticks, x, y, 5);
-  const last = rows[n - 1], ends = [];
-  for (const s of SERIES) {
-    const d = rows.map((r, i) => (i ? "L" : "M") + x(i).toFixed(1) + "," + y(chartVal(r, s.key)).toFixed(1)).join("");
-    root.appendChild(svg("path", { d, fill: "none", style: `stroke:${s.color}`, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
-    ends.push({ s, y: y(chartVal(last, s.key)) });
-  }
-  // End markers, and a label where there's room: converging lines are left to the legend.
-  let prev = -99;
-  for (const e of ends.sort((a, b) => a.y - b.y)) {
-    root.appendChild(svg("circle", { cx: x(n - 1), cy: e.y, r: 4, style: `fill:${e.s.color};stroke:var(--panel)`, "stroke-width": 2 }));
-    if (wide && e.y - prev >= 16) { root.appendChild(svg("text", { x: x(n - 1) + 10, y: e.y + 4, class: "lab" }, e.s.label)); prev = e.y; }
-  }
-  const cross = svg("g", { visibility: "hidden" });
-  const rule = svg("line", { y1: m.t, y2: m.t + ph, style: "stroke:var(--muted)", "stroke-width": 1 });
-  cross.appendChild(rule);
-  const dots = SERIES.map(s => cross.appendChild(svg("circle", { r: 4, style: `fill:${s.color};stroke:var(--panel)`, "stroke-width": 2 })));
-  root.appendChild(cross);
-  let at = n - 1;
-  const point = (i, px, py) => {
-    at = Math.max(0, Math.min(n - 1, i));
-    const r = rows[at];
-    rule.setAttribute("x1", x(at)); rule.setAttribute("x2", x(at));
-    dots.forEach((d, k) => { d.setAttribute("cx", x(at)); d.setAttribute("cy", y(chartVal(r, SERIES[k].key))); });
-    cross.setAttribute("visibility", "visible");
-    const box = root.getBoundingClientRect();
-    showTip(px ?? box.left + x(at), py ?? box.top + m.t + 40, `${r.year} · ${r.total.toLocaleString()} new cards`,
-      SERIES.map(s => [s.color, fmtVal(chartVal(r, s.key)), s.label]));
-  };
-  const off = () => { cross.setAttribute("visibility", "hidden"); hideTip(); };
-  const hit = svg("rect", { x: m.l - 10, y: m.t, width: pw + 20, height: ph, fill: "transparent" });
-  hit.addEventListener("pointermove", e => point(Math.round((e.clientX - root.getBoundingClientRect().left - m.l) / pw * (n - 1)), e.clientX, e.clientY));
-  hit.addEventListener("pointerleave", off);
-  root.appendChild(hit);
-  root.addEventListener("keydown", e => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    e.preventDefault(); e.stopPropagation();
-    point(at + (e.key === "ArrowRight" ? 1 : -1));
-  });
-  root.addEventListener("focus", () => point(at));
-  root.addEventListener("blur", off);
-  host.appendChild(root);
-}
-
-function drawBars(host, rows, key, color, label) {
-  host.textContent = "";
-  const counts = key === "total";
-  const val = r => counts ? r.total : chartVal(r, key), fmt = v => counts ? Math.round(v).toLocaleString() : fmtVal(v);
-  const W = host.clientWidth, H = 190, m = { l: 40, r: 8, t: 18, b: 26 }, pw = W - m.l - m.r, ph = H - m.t - m.b, n = rows.length;
-  const max = Math.max(...rows.map(val));
-  const ticks = niceTicks(max);
-  const top = ticks[ticks.length - 1], band = pw / n, bw = Math.max(2, Math.min(24, band - 2));
-  const x = i => m.l + band * (i + 0.5), y = v => m.t + ph - v / top * ph;
-  const root = svg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Column chart: ${label}, per year. The same numbers are in the table below.` });
-  for (const t of [0, top / 2, top]) {
-    root.appendChild(svg("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), style: `stroke:var(--${t ? "grid" : "axis"})`, "stroke-width": 1 }));
-    root.appendChild(svg("text", { x: m.l - 6, y: y(t) + 4, "text-anchor": "end" }, counts ? (t >= 1000 ? t / 1000 + "K" : String(t)) : fmtTick(t)));
-  }
-  rows.forEach((r, i) => { if (r.year % 10 === 5) root.appendChild(svg("text", { x: x(i), y: H - 8, "text-anchor": "middle" }, r.year)); });
-  const peak = rows.reduce((b, r, i) => val(r) > val(rows[b]) ? i : b, 0);
-  rows.forEach((r, i) => {
-    const v = val(r), h = v / top * ph, x0 = x(i) - bw / 2, y0 = m.t + ph - h, rad = Math.min(4, bw / 2, h);
-    const bar = svg("path", { style: `fill:${color}`,
-      d: `M${x0},${m.t + ph}V${y0 + rad}Q${x0},${y0} ${x0 + rad},${y0}H${x0 + bw - rad}Q${x0 + bw},${y0} ${x0 + bw},${y0 + rad}V${m.t + ph}Z` });
-    if (h > 0) root.appendChild(bar);
-    // The whole column of the band is the hover target, not just the painted bar.
-    const hit = svg("rect", { x: x(i) - band / 2, y: m.t, width: band, height: ph, fill: "transparent" });
-    hit.addEventListener("pointermove", e => {
-      bar.style.opacity = 0.7;
-      showTip(e.clientX, e.clientY, String(r.year), counts ? [[color, r.total.toLocaleString(), "new cards"]]
-        : [[color, both(r, key), label], [null, r.total.toLocaleString(), "new cards that year"]]);
+  const cols = rows.map((r, i) => {
+    const g = svg("g", {}), x0 = x(i) - bw / 2, segs = PSERIES.filter(s => r[s.key] > 0);
+    let base = m.t + ph;
+    segs.forEach((s, k) => {
+      const h = r[s.key] / top * ph, last = k === segs.length - 1;
+      // A 2px gap of panel colour between segments; only the top of the stack is rounded.
+      const y1 = base - h, yb = k ? base - 1 : base, yt = last ? y1 : y1 + 1;
+      if (yb - yt <= 0) { base = y1; return; }
+      const rad = last ? Math.min(4, bw / 2, yb - yt) : 0;
+      g.appendChild(svg("path", { style: `fill:${s.color}`,
+        d: `M${x0},${yb}V${yt + rad}Q${x0},${yt} ${x0 + rad},${yt}H${x0 + bw - rad}Q${x0 + bw},${yt} ${x0 + bw},${yt + rad}V${yb}Z` }));
+      base = y1;
     });
-    hit.addEventListener("pointerleave", () => { bar.style.opacity = 1; hideTip(); });
-    root.appendChild(hit);
+    root.appendChild(g);
+    return g;
   });
   // One direct label, on the tallest column.
-  const px = Math.max(m.l + 14, Math.min(W - m.r - 14, x(peak)));
-  root.appendChild(svg("text", { x: px, y: y(val(rows[peak])) - 5, "text-anchor": "middle", class: "lab" }, fmt(val(rows[peak]))));
-  host.appendChild(root);
-}
-
-// The state of the whole game at the end of each year: of every card printed so far, how many
-// still have no strictly better card and no functionally identical twin among them.
-function poolStats() {
-  const beaten = new Map(), twinned = new Map();
-  const later = (a, b) => a > b ? a : b;
-  for (const p of PAIRS) {
-    if ((p[2] & 24) || !allowed(p)) continue;
-    // A card counts as beaten from the moment both it and the better card exist.
-    const when = later(CARDS[p[0]][DATE], CARDS[p[1]][DATE]);
-    if (!beaten.has(p[1]) || when < beaten.get(p[1])) beaten.set(p[1], when);
-  }
-  for (const g of SAME) for (const i of g) {
-    if (gone(i) || g.every(j => j === i || gone(j))) continue;
-    const other = g.filter(j => j !== i && !gone(j)).reduce((m, j) => CARDS[j][DATE] < m ? CARDS[j][DATE] : m, "9");
-    twinned.set(i, later(CARDS[i][DATE], other));
-  }
-  const years = [...new Set(CARDS.map(year))].sort();
-  return years.map(y => {
-    const r = { year: +y, pool: 0, beaten: 0, twinned: 0, clean: 0 };
-    CARDS.forEach((c, i) => {
-      if (year(c) > y || gone(i)) return;
-      r.pool++;
-      const b = beaten.has(i) && beaten.get(i).slice(0, 4) <= y, t = twinned.has(i) && twinned.get(i).slice(0, 4) <= y;
-      if (b) r.beaten++;
-      if (t) r.twinned++;
-      if (!b && !t) r.clean++;
-    });
-    r.pct = r.clean / r.pool * 100;
-    return r;
-  });
-}
-
-function drawPool(host, rows) {
-  host.textContent = "";
-  const W = host.clientWidth, H = 300, m = { l: 46, r: 64, t: 24, b: 30 }, pw = W - m.l - m.r, ph = H - m.t - m.b, n = rows.length;
-  // A share that lives in the 90s would be a flat line on a 0-100 axis, so the axis is cut
-  // off below the data. Line only, no fill: a filled area would imply a zero baseline.
-  const low = Math.floor((Math.min(...rows.map(r => r.pct)) - 0.5) / 2) * 2, step = (100 - low) / 4;
-  const x = i => m.l + i * pw / (n - 1), y = v => m.t + ph - (v - low) / (100 - low) * ph;
-  const root = svg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: "img",
-    "aria-label": "Line chart: share of all cards printed so far that are unique and not strictly beaten, by year. Use the left and right arrow keys to read values; the same numbers are in the table below." });
-  for (let t = low; t <= 100.001; t += step) {
-    root.appendChild(svg("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), style: `stroke:var(--${t === low ? "axis" : "grid"})`, "stroke-width": 1 }));
-    root.appendChild(svg("text", { x: m.l - 8, y: y(t) + 4, "text-anchor": "end" }, +t.toFixed(1) + "%"));
-  }
-  rows.forEach((r, i) => { if (r.year % 5 === 0) root.appendChild(svg("text", { x: x(i), y: H - 8, "text-anchor": "middle" }, r.year)); });
-  root.appendChild(svg("path", { fill: "none", style: "stroke:var(--s1)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round",
-    d: rows.map((r, i) => (i ? "L" : "M") + x(i).toFixed(1) + "," + y(r.pct).toFixed(1)).join("") }));
-  // Label the start, the lowest point and the latest year; the rest is on the axis and in the tooltip.
-  const lowest = rows.reduce((b, r, i) => r.pct < rows[b].pct ? i : b, 0);
-  for (const i of new Set([0, lowest, n - 1])) {
-    root.appendChild(svg("circle", { cx: x(i), cy: y(rows[i].pct), r: 4, style: "fill:var(--s1);stroke:var(--panel)", "stroke-width": 2 }));
-    const end = i === n - 1;
-    root.appendChild(svg("text", { x: end ? x(i) + 10 : x(i) + (i ? 0 : 8), y: end ? y(rows[i].pct) + 4 : y(rows[i].pct) + (i === lowest ? 18 : -9),
-      "text-anchor": end || !i ? "start" : "middle", class: "lab" }, rows[i].pct.toFixed(1) + "%"));
-  }
-  const cross = svg("g", { visibility: "hidden" });
-  const rule = cross.appendChild(svg("line", { y1: m.t, y2: m.t + ph, style: "stroke:var(--muted)", "stroke-width": 1 }));
-  const dot = cross.appendChild(svg("circle", { r: 4, style: "fill:var(--s1);stroke:var(--panel)", "stroke-width": 2 }));
-  root.appendChild(cross);
+  const peak = rows.reduce((b, r, i) => total(r) > total(rows[b]) ? i : b, 0);
+  const px = Math.max(m.l + 16, Math.min(W - m.r - 16, x(peak)));
+  root.appendChild(svg("text", { x: px, y: y(total(rows[peak])) - 6, "text-anchor": "middle", class: "lab" }, total(rows[peak]).toLocaleString()));
   let at = n - 1;
-  const share = (k, r) => (r[k] / r.pool * 100).toFixed(1) + "%";
   const point = (i, px, py) => {
+    cols[at].style.opacity = 1;
     at = Math.max(0, Math.min(n - 1, i));
-    const r = rows[at];
-    rule.setAttribute("x1", x(at)); rule.setAttribute("x2", x(at));
-    dot.setAttribute("cx", x(at)); dot.setAttribute("cy", y(r.pct));
-    cross.setAttribute("visibility", "visible");
+    const r = rows[at], t = total(r);
+    cols.forEach((c, k) => c.style.opacity = k === at ? 1 : 0.55);
     const box = root.getBoundingClientRect();
-    showTip(px ?? box.left + x(at), py ?? box.top + m.t + 40, `End of ${r.year} · ${r.pool.toLocaleString()} cards in the game`, [
-      ["var(--s1)", share("clean", r), `unique and unbeaten (${r.clean.toLocaleString()})`],
-      [null, share("beaten", r), `have a strictly better card (${r.beaten.toLocaleString()})`],
-      [null, share("twinned", r), `have an identical twin (${r.twinned.toLocaleString()})`]]);
+    showTip(px ?? box.left + x(at), py ?? box.top + y(t), `${r.year}${r.year === rows[n - 1].year ? " (so far)" : ""} · ${t.toLocaleString()} printings`,
+      [...PSERIES].reverse().map(s => [s.color, r[s.key].toLocaleString(), `${s.label} (${(t ? r[s.key] / t * 100 : 0).toFixed(0)}%)`]));
   };
-  const off = () => { cross.setAttribute("visibility", "hidden"); hideTip(); };
-  const hit = svg("rect", { x: m.l - 10, y: m.t, width: pw + 20, height: ph, fill: "transparent" });
-  hit.addEventListener("pointermove", e => point(Math.round((e.clientX - root.getBoundingClientRect().left - m.l) / pw * (n - 1)), e.clientX, e.clientY));
+  const off = () => { cols.forEach(c => c.style.opacity = 1); hideTip(); };
+  // The whole band of each year is its hover target, not just the painted column.
+  const hit = svg("rect", { x: m.l, y: m.t, width: pw, height: ph, fill: "transparent" });
+  hit.addEventListener("pointermove", e => point(Math.floor((e.clientX - root.getBoundingClientRect().left - m.l) / band), e.clientX, e.clientY));
   hit.addEventListener("pointerleave", off);
   root.appendChild(hit);
   root.addEventListener("keydown", e => {
@@ -1218,50 +1066,26 @@ function drawPool(host, rows) {
 
 function chartsView() {
   document.title = "charts · powercreep";
-  const rows = yearStats(), all = { total: CARDS.filter((c, i) => !gone(i)).length }, pool = poolStats();
-  for (const s of SERIES) all[s.key] = rows.reduce((t, r) => t + r[s.key], 0);
-  const pct = k => (all[k] / all.total * 100).toFixed(1) + "%";
-  const seg = `<span class="seg" role="group" aria-label="Show as">
-      <button data-mode="count" aria-pressed="${!share()}">Number of cards</button>
-      <button data-mode="share" aria-pressed="${share()}">Share of that year's cards</button></span>`;
+  const P = window.PRINTINGS || { rows: [] }, rows = P.rows;
+  if (!rows.length) { app.innerHTML = `<p class="muted">The printing counts didn't load.</p>`; return; }
+  const total = r => PSERIES.reduce((t, s) => t + r[s.key], 0), all = rows.reduce((t, r) => t + total(r), 0);
+  const asof = new Date(P.asof + "T12:00").toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
   app.innerHTML = `<div class="viz-root">
-    <h1>powercreep by year</h1>
-    <p class="lead">Every card is counted once, in the year it was first printed, under each category it falls into.
-      A card can be in more than one. ${rows[rows.length - 1].year} is a partial year.</p>
-    ${optionsBar(seg, false)}
-    <div class="tiles">
-      <div class="tile"><div class="v">${all.total.toLocaleString()}</div><div class="l">cards, ${rows[0].year} to ${rows[rows.length - 1].year}</div></div>
-      <div class="tile"><div class="v">${pct("creeps")}</div><div class="l">powercreep an older card (${all.creeps.toLocaleString()})</div></div>
-      <div class="tile"><div class="v">${pct("later")}</div><div class="l">have since been powercrept (${all.later.toLocaleString()})</div></div>
-      <div class="tile"><div class="v">${pct("arrival")}</div><div class="l">were outclassed on arrival (${all.arrival.toLocaleString()})</div></div>
-    </div>
+    <h1>printings by year</h1>
+    <p class="lead">Every paper printing of every Magic card, ${all.toLocaleString()} in all, by the year it came out.
+      Each set, promo and alternate art counts separately. Tokens, art cards, oversized cards and digital-only cards aren't counted.
+      Scryfall data as of ${asof}, so ${rows[rows.length - 1].year} is a partial year.</p>
     <div class="chart">
-      <h2>Share of the game that is unique and unbeaten</h2>
-      <p>Of every card printed up to the end of each year, the percentage with no strictly better card and no functionally
-        identical twin among them. Always a percentage. The axis starts at ${Math.floor((Math.min(...pool.map(r => r.pct)) - 0.5) / 2) * 2}%, not zero.</p>
-      <div id="pool"></div>
+      <div class="legend">${PSERIES.map(s => `<span title="${s.note}"><i class="swatch" style="background:${s.color};width:10px;height:10px"></i>${s.label}</span>`).join("")}</div>
+      <div id="stack"></div>
     </div>
-    <div class="chart">
-      <h2>All categories, ${share() ? "as a share of each year's new cards" : "cards per year"}</h2>
-      <div class="legend">${SERIES.map(s => `<span><i style="background:${s.color}"></i>${s.label}</span>`).join("")}</div>
-      <div id="lines"></div>
-    </div>
-    <div class="smalls">
-      ${SERIES.map(s => `<div class="chart"><h2><span class="swatch" style="background:${s.color}"></span>${s.label}</h2><p>${s.note}</p><div data-bars="${s.key}"></div></div>`).join("")}
-      <div class="chart"><h2><span class="swatch" style="background:var(--s0)"></span>All new cards</h2><p>Every card first printed that year, for scale. Always a count.</p><div data-bars="total"></div></div>
-    </div>
-    <details class="deckform" style="margin-top:18px"><summary>Show the numbers as a table</summary>
+    <details class="deckform"><summary>Show the numbers as a table</summary>
       <div class="tablewrap"><table class="datatable">
-        <thead><tr><th>Year</th><th>New cards</th>${SERIES.map(s => `<th>${s.label}</th>`).join("")}<th>Cards in the game</th><th>Unique and unbeaten</th></tr></thead>
-        <tbody>${rows.map((r, i) => `<tr><td>${r.year}</td><td>${r.total.toLocaleString()}</td>${SERIES.map(s => `<td>${both(r, s.key)}</td>`).join("")}<td>${pool[i].pool.toLocaleString()}</td><td>${pool[i].clean.toLocaleString()} (${pool[i].pct.toFixed(1)}%)</td></tr>`).join("")}</tbody>
+        <thead><tr><th>Year</th>${PSERIES.map(s => `<th>${s.label}</th>`).join("")}<th>All printings</th></tr></thead>
+        <tbody>${rows.map(r => `<tr><td>${r.year}</td>${PSERIES.map(s => `<td>${r[s.key].toLocaleString()}</td>`).join("")}<td>${total(r).toLocaleString()}</td></tr>`).join("")}</tbody>
       </table></div></details>
   </div>`;
-  drawPool(document.getElementById("pool"), pool);
-  drawLines(document.getElementById("lines"), rows);
-  for (const host of app.querySelectorAll("[data-bars]")) {
-    const s = SERIES.find(q => q.key === host.dataset.bars);
-    drawBars(host, rows, host.dataset.bars, s ? s.color : "var(--s0)", s ? s.label : "All new cards");
-  }
+  drawStack(document.getElementById("stack"), rows);
 }
 
 // ---- Best stats: the biggest creatures with no downsides, by mana value and colour ----
@@ -1835,7 +1659,6 @@ app.addEventListener("click", e => {
     return;
   }
   if (step) { deckStep(+step.dataset.step); return; }
-  if (e.target.dataset.mode) { chartsState.mode = e.target.dataset.mode; rerender(); return; }
   if (e.target.dataset.act === "analyse") {
     const text = document.getElementById("decktext").value;
     if (text !== deck.text) { deck.undo.push(deck.text); if (deck.undo.length > 100) deck.undo.shift(); }
