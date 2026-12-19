@@ -163,6 +163,12 @@
   .printpick label { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; }
   .printpick input { margin: 0; accent-color: var(--accent); }
   .printpick i.swatch { width: 10px; height: 10px; }
+  .printpick { gap: 8px; }
+  .pchip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 2px; border: 1px solid var(--line);
+           background: var(--panel-2); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .pchip.dragging { opacity: .6; outline: 1px dashed var(--accent); cursor: grabbing; }
+  .pchip .restlab { display: inline-flex; gap: 7px; align-items: center; }
+  .grip { background: none; border: 0; color: var(--muted); cursor: grab; padding: 0 4px; font-size: 14px; line-height: 1; }
   .smalls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
   .smalls .chart { margin: 0; }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
@@ -972,24 +978,31 @@ let printOn;
 try { printOn = JSON.parse(localStorage.getItem("powercreep-printings-on")); } catch (e) {}
 if (!printOn || typeof printOn !== "object") printOn = { new: true, reprint: true, ub: true, std: true };
 // A segment is one combination of ticked categories. One category is a solid colour, several are
-// diagonal stripes of each colour, none is grey. Order, bottom to top, so that segments sharing a
-// colour touch: new, new + Standard, reprint + Standard (the Standard band), then the Universes
-// Beyond group just above it (user: UB above Standard): reprint + UB + Standard, new + UB + Standard,
-// new + UB, reprint + UB, then reprints and grey on top.
-// Unticking a box merges combinations; each keeps its first place.
-const PRINT_ORDER = [["new", 0, 0], ["new", 0, 1], ["reprint", 0, 1],
-                     ["reprint", 1, 1], ["new", 1, 1], ["new", 1, 0], ["reprint", 1, 0],
-                     ["reprint", 0, 0], "rest"];
+// diagonal stripes of each colour, none is grey ("Everything else"). The user drags the legend chips
+// to set the stack order (left = bottom; localStorage powercreep-printings-order). Each segment sits
+// with its earliest category in that order, then by its next one, and so on, with the plain
+// one-category segment first: with new, Standard, UB, reprints, rest that gives new, new + Standard,
+// new + Standard + UB, new + UB, Standard + UB + reprint, Standard + reprint, UB + reprint, reprint, grey.
+const PRINT_KEYS = ["new", "std", "ub", "reprint", "rest"];
+let printOrder;
+try { printOrder = JSON.parse(localStorage.getItem("powercreep-printings-order")); } catch (e) {}
+if (!Array.isArray(printOrder) || printOrder.length !== PRINT_KEYS.length || !PRINT_KEYS.every(k => printOrder.includes(k)))
+  printOrder = [...PRINT_KEYS];
+const printRank = k => printOrder.indexOf(k);
 function printCombos() {
-  const out = [];
-  for (const o of PRINT_ORDER) {
-    if (o === "rest") { out.push({ key: "", cats: [] }); continue; }
-    const [base, ub, std] = o, cats = [base, ub && "ub", std && "std"].filter(k => k && printOn[k]);
-    if (!cats.length) continue;
-    const key = PSERIES.filter(s => cats.includes(s.key)).map(s => s.key).join("+");
-    if (!out.some(c => c.key === key)) out.push({ key, cats: PSERIES.filter(s => cats.includes(s.key)) });
+  const out = [{ key: "", cats: [] }];
+  for (const base of ["new", "reprint"]) for (const ub of [0, 1]) for (const std of [0, 1]) {
+    const keys = [base, ub && "ub", std && "std"].filter(k => k && printOn[k]);
+    const cats = PSERIES.filter(s => keys.includes(s.key)).sort((x, y) => printRank(x.key) - printRank(y.key));
+    const key = PSERIES.filter(s => keys.includes(s.key)).map(s => s.key).join("+");
+    if (keys.length && !out.some(c => c.key === key)) out.push({ key, cats });
   }
-  return out;
+  const ranks = c => c.cats.length ? c.cats.map(s => printRank(s.key)) : [printRank("rest")];
+  return out.sort((x, y) => {
+    const a = ranks(x), b = ranks(y);
+    for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
+    return a.length - b.length;
+  });
 }
 function comboOf(f) {
   return PSERIES.filter(s => printOn[s.key] && s.has(f)).map(s => s.key).join("+");
@@ -1127,9 +1140,13 @@ function chartsView() {
       Each set, promo and alternate art counts separately. Tokens, art cards, oversized cards and digital-only cards aren't counted.
       Scryfall data as of ${asof}, so ${rows[rows.length - 1].year} is a partial year.</p>
     <div class="chart">
-      <div class="legend printpick">${PSERIES.map(s => `<label title="${s.note}"><input type="checkbox" data-print="${s.key}" ${printOn[s.key] ? "checked" : ""}><i class="swatch" style="background:${printOn[s.key] ? s.color : "transparent"};outline:1px solid ${s.color}"></i>${s.label}</label>`).join("")}
-        <span><i class="swatch" style="background:${REST_COLOR};width:10px;height:10px"></i>Everything else</span></div>
-      <p>Tick a category to give it its colour; printings in none of the ticked ones are grey. <b>Striped</b> segments are in more than one:
+      <div class="legend printpick" aria-label="Categories, from the bottom of each bar to the top. Drag to reorder, or use the arrow keys on a handle.">${printOrder.map(k => {
+        const s = PSERIES.find(q => q.key === k), name = s ? s.label : "Everything else";
+        const grip = `<button class="grip" data-chip-grip="${k}" aria-label="Move ${name}; left and right arrow keys">⠿</button>`;
+        return s ? `<span class="pchip" data-chip="${k}">${grip}<label title="${s.note}"><input type="checkbox" data-print="${s.key}" ${printOn[s.key] ? "checked" : ""}><i class="swatch" style="background:${printOn[s.key] ? s.color : "transparent"};outline:1px solid ${s.color}"></i>${s.label}</label></span>`
+          : `<span class="pchip" data-chip="rest">${grip}<span class="restlab"><i class="swatch" style="background:${REST_COLOR}"></i>Everything else</span></span>`;
+      }).join("")}</div>
+      <p>Drag the categories to reorder the bars: leftmost is the bottom. Tick a category to give it its colour; printings in none of the ticked ones are grey. <b>Striped</b> segments are in more than one:
         blue and gold stripes are new cards printed into Standard, for example. Printed into Standard means printed in an expansion or core set,
         the sets that entered Standard when they came out (before Standard began in 1995, every such set counts). Universes Beyond means printed in a UB product
         (including the D&amp;D sets), so Sol Ring in a Lord of the Rings deck is a UB reprint.</p>
@@ -1142,6 +1159,56 @@ function chartsView() {
       </table></div></details>
   </div>`;
   drawStack(document.getElementById("stack"), rows, combos);
+  setupPrintDrag(app.querySelector(".printpick"));
+}
+
+function savePrintOrder(order, focusKey) {
+  printOrder = order;
+  try { localStorage.setItem("powercreep-printings-order", JSON.stringify(printOrder)); } catch (e) {}
+  rerender();
+  if (focusKey) app.querySelector(`[data-chip-grip="${focusKey}"]`)?.focus();
+}
+// Drag a chip (mouse or touch) to move it; a click that ends a drag doesn't toggle its checkbox.
+function setupPrintDrag(legend) {
+  let drag = null;
+  legend.addEventListener("pointerdown", e => {
+    const chip = e.target.closest(".pchip");
+    if (!chip || e.target.matches("input") || e.button > 0) return;
+    drag = { chip, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+  });
+  legend.addEventListener("pointermove", e => {
+    if (!drag) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    // Capture only once it's a drag, so a plain click still reaches the checkbox's label.
+    if (!drag.moved) { drag.moved = true; try { drag.chip.setPointerCapture(drag.id); } catch (err) {} drag.chip.classList.add("dragging"); }
+    // Put the chip before the first other chip whose centre is past the pointer, row by row.
+    const others = [...legend.querySelectorAll(".pchip")].filter(c => c !== drag.chip);
+    const before = others.find(c => {
+      const r = c.getBoundingClientRect();
+      return e.clientY < r.top ? true : e.clientY <= r.bottom && e.clientX < r.left + r.width / 2;
+    });
+    legend.insertBefore(drag.chip, before || null);
+  });
+  const end = () => {
+    if (!drag) return;
+    const moved = drag.moved;
+    drag.chip.classList.remove("dragging");
+    drag = null;
+    if (!moved) return;
+    legend.addEventListener("click", ev => { ev.preventDefault(); ev.stopPropagation(); }, { capture: true, once: true });
+    savePrintOrder([...legend.querySelectorAll(".pchip")].map(c => c.dataset.chip));
+  };
+  legend.addEventListener("pointerup", end);
+  legend.addEventListener("pointercancel", end);
+  legend.addEventListener("keydown", e => {
+    const k = e.target.dataset.chipGrip;
+    if (!k || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    e.preventDefault();
+    const order = [...printOrder], i = order.indexOf(k), j = i + (e.key === "ArrowRight" ? 1 : -1);
+    if (j < 0 || j >= order.length) return;
+    [order[i], order[j]] = [order[j], order[i]];
+    savePrintOrder(order, k);
+  });
 }
 
 // ---- Best stats: the biggest creatures with no downsides, by mana value and colour ----
