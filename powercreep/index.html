@@ -160,6 +160,9 @@
   .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0 10px; font-size: 13px; }
   .legend span { display: inline-flex; gap: 7px; align-items: center; }
   .legend i { width: 16px; height: 2px; border-radius: 1px; }
+  .printpick label { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; }
+  .printpick input { margin: 0; accent-color: var(--accent); }
+  .printpick i.swatch { width: 10px; height: 10px; }
   .smalls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
   .smalls .chart { margin: 0; }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
@@ -956,12 +959,28 @@ function unbeatenView() {
 
 
 // ---- Charts: every paper printing of every card, by release year (scripts/printings.py) ----
-// Fixed order, bottom to top: a segment keeps its colour whatever happens.
+// Each year holds counts by flag set: 1 = new card, 2 = Universes Beyond, 4 = legal in Standard.
+// Fixed order, bottom to top: a category keeps its colour whatever is switched off.
 const PSERIES = [
-  { key: "new", color: "var(--s1)", label: "New cards", note: "a card's first printing" },
-  { key: "reprint", color: "var(--s2)", label: "Reprints", note: "any later printing of a card, including promos and alternate art" },
-  { key: "basic", color: "var(--s0)", label: "Basic lands", note: "every printing of a basic land" },
+  { key: "new", color: "var(--s1)", label: "New cards", note: "a card's first printing", has: f => f & 1 },
+  { key: "reprint", color: "var(--s2)", label: "Reprints", note: "any later printing, including promos and alternate art", has: f => !(f & 1) },
+  { key: "ub", color: "var(--s3)", label: "Universes Beyond", note: "cards that first came out in a Universes Beyond product", has: f => f & 2 },
+  { key: "std", color: "var(--s4)", label: "Legal in Standard", note: "cards legal in Standard today", has: f => f & 4 },
 ];
+const REST = { key: "rest", color: "var(--s0)", label: "Everything else" };
+// When categories overlap, a printing takes the colour of the first ticked one in this order.
+const PRIORITY = ["ub", "std", "new", "reprint"];
+let printOn;
+try { printOn = JSON.parse(localStorage.getItem("powercreep-printings-on")); } catch (e) {}
+if (!printOn || typeof printOn !== "object") printOn = { new: true, reprint: true, ub: true, std: true };
+function printSegments(r) {
+  const out = { new: 0, reprint: 0, ub: 0, std: 0, rest: 0, year: r.year };
+  for (const f in r.c) {
+    const k = PRIORITY.find(k => printOn[k] && PSERIES.find(s => s.key === k).has(+f));
+    out[k || "rest"] += r.c[f];
+  }
+  return out;
+}
 
 const SVGNS = "http://www.w3.org/2000/svg";
 function svg(tag, attrs, text) {
@@ -1004,9 +1023,10 @@ const fmtK = v => v >= 1000 ? v / 1000 + "K" : String(v);
 
 function drawStack(host, rows) {
   host.textContent = "";
+  const SER = [...PSERIES.filter(s => printOn[s.key]), REST];
   const W = host.clientWidth, H = W >= 700 ? 420 : 320, m = { l: 46, r: 10, t: 22, b: 30 };
   const pw = W - m.l - m.r, ph = H - m.t - m.b, n = rows.length;
-  const total = r => PSERIES.reduce((t, s) => t + r[s.key], 0);
+  const total = r => SER.reduce((t, s) => t + r[s.key], 0);
   const ticks = niceTicks(Math.max(...rows.map(total))), top = ticks[ticks.length - 1];
   const band = pw / n, bw = Math.max(3, Math.min(28, band - 2));
   const x = i => m.l + band * (i + 0.5), y = v => m.t + ph - v / top * ph;
@@ -1019,7 +1039,7 @@ function drawStack(host, rows) {
   const every = band >= 34 ? 2 : 5;
   rows.forEach((r, i) => { if (r.year % every === 0) root.appendChild(svg("text", { x: x(i), y: H - 8, "text-anchor": "middle" }, r.year)); });
   const cols = rows.map((r, i) => {
-    const g = svg("g", {}), x0 = x(i) - bw / 2, segs = PSERIES.filter(s => r[s.key] > 0);
+    const g = svg("g", {}), x0 = x(i) - bw / 2, segs = SER.filter(s => r[s.key] > 0);
     let base = m.t + ph;
     segs.forEach((s, k) => {
       const h = r[s.key] / top * ph, last = k === segs.length - 1;
@@ -1046,7 +1066,7 @@ function drawStack(host, rows) {
     cols.forEach((c, k) => c.style.opacity = k === at ? 1 : 0.55);
     const box = root.getBoundingClientRect();
     showTip(px ?? box.left + x(at), py ?? box.top + y(t), `${r.year}${r.year === rows[n - 1].year ? " (so far)" : ""} · ${t.toLocaleString()} printings`,
-      [...PSERIES].reverse().map(s => [s.color, r[s.key].toLocaleString(), `${s.label} (${(t ? r[s.key] / t * 100 : 0).toFixed(0)}%)`]));
+      [...SER].reverse().map(s => [s.color, r[s.key].toLocaleString(), `${s.label} (${(t ? r[s.key] / t * 100 : 0).toFixed(0)}%)`]));
   };
   const off = () => { cols.forEach(c => c.style.opacity = 1); hideTip(); };
   // The whole band of each year is its hover target, not just the painted column.
@@ -1066,9 +1086,10 @@ function drawStack(host, rows) {
 
 function chartsView() {
   document.title = "charts · powercreep";
-  const P = window.PRINTINGS || { rows: [] }, rows = P.rows;
-  if (!rows.length) { app.innerHTML = `<p class="muted">The printing counts didn't load.</p>`; return; }
-  const total = r => PSERIES.reduce((t, s) => t + r[s.key], 0), all = rows.reduce((t, r) => t + total(r), 0);
+  const P = window.PRINTINGS || { rows: [] };
+  if (!P.rows.length) { app.innerHTML = `<p class="muted">The printing counts didn't load.</p>`; return; }
+  const rows = P.rows.map(printSegments), SER = [...PSERIES.filter(s => printOn[s.key]), REST];
+  const total = r => SER.reduce((t, s) => t + r[s.key], 0), all = rows.reduce((t, r) => t + total(r), 0);
   const asof = new Date(P.asof + "T12:00").toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
   app.innerHTML = `<div class="viz-root">
     <h1>printings by year</h1>
@@ -1076,13 +1097,17 @@ function chartsView() {
       Each set, promo and alternate art counts separately. Tokens, art cards, oversized cards and digital-only cards aren't counted.
       Scryfall data as of ${asof}, so ${rows[rows.length - 1].year} is a partial year.</p>
     <div class="chart">
-      <div class="legend">${PSERIES.map(s => `<span title="${s.note}"><i class="swatch" style="background:${s.color};width:10px;height:10px"></i>${s.label}</span>`).join("")}</div>
+      <div class="legend printpick">${PSERIES.map(s => `<label title="${s.note}"><input type="checkbox" data-print="${s.key}" ${printOn[s.key] ? "checked" : ""}><i class="swatch" style="background:${printOn[s.key] ? s.color : "transparent"};outline:1px solid ${s.color}"></i>${s.label}</label>`).join("")}
+        <span><i class="swatch" style="background:${REST.color};width:10px;height:10px"></i>${REST.label}</span></div>
+      <p>Tick a category to give it its colour; unticked printings fall into grey. Where categories overlap, a printing takes the first ticked
+        colour in this order: Universes Beyond, Legal in Standard, New cards, Reprints. Universes Beyond means the card first came out in a UB product,
+        so Sol Ring in a Lord of the Rings deck is a reprint.</p>
       <div id="stack"></div>
     </div>
     <details class="deckform"><summary>Show the numbers as a table</summary>
       <div class="tablewrap"><table class="datatable">
-        <thead><tr><th>Year</th>${PSERIES.map(s => `<th>${s.label}</th>`).join("")}<th>All printings</th></tr></thead>
-        <tbody>${rows.map(r => `<tr><td>${r.year}</td>${PSERIES.map(s => `<td>${r[s.key].toLocaleString()}</td>`).join("")}<td>${total(r).toLocaleString()}</td></tr>`).join("")}</tbody>
+        <thead><tr><th>Year</th>${SER.map(s => `<th>${s.label}</th>`).join("")}<th>All printings</th></tr></thead>
+        <tbody>${rows.map(r => `<tr><td>${r.year}</td>${SER.map(s => `<td>${r[s.key].toLocaleString()}</td>`).join("")}<td>${total(r).toLocaleString()}</td></tr>`).join("")}</tbody>
       </table></div></details>
   </div>`;
   drawStack(document.getElementById("stack"), rows);
@@ -1659,6 +1684,11 @@ app.addEventListener("click", e => {
     return;
   }
   if (step) { deckStep(+step.dataset.step); return; }
+  if (e.target.dataset.print) {
+    printOn[e.target.dataset.print] = e.target.checked;
+    try { localStorage.setItem("powercreep-printings-on", JSON.stringify(printOn)); } catch (err) {}
+    rerender(); return;
+  }
   if (e.target.dataset.act === "analyse") {
     const text = document.getElementById("decktext").value;
     if (text !== deck.text) { deck.undo.push(deck.text); if (deck.undo.length > 100) deck.undo.shift(); }
