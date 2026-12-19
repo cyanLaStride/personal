@@ -143,7 +143,7 @@
   @media (max-width: 900px) { .maplayout { grid-template-columns: 1fr; } .maplayout #mapinfo { max-height: none; min-height: 0; } }
 
   /* Charts. Series colours are the dark steps of a validated categorical palette, in fixed order. */
-  .viz-root { --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #f5f5a0; --s7: #00d2ff; --s0: #898781;
+  .viz-root { --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #f5f5a0; --s7: #00d2ff; --s8: #ff7ab8; --s0: #898781;
               --grid: #2c3038; --axis: #3a3f4a; }
   .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
   .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
@@ -965,7 +965,7 @@ function unbeatenView() {
 
 
 // ---- Charts: every paper printing of every card, by release year (scripts/printings.py) ----
-// Each year holds counts by flag set: 1 = new card, 2 = printed in a Universes Beyond product, 4 = printed into Standard (expansion or core set).
+// Each year holds counts by flag set: 1 = new card, 2 = printed in a Universes Beyond product, 8 = base printing, 4 = printed into Standard (expansion or core set).
 // Fixed order: a category keeps its colour whatever is switched off.
 const PSERIES = [
   { key: "new", color: "var(--s1)", label: "New cards", note: "a card's first printing", has: f => f & 1 },
@@ -975,6 +975,8 @@ const PSERIES = [
   // Inverses (user, 2026-12-18). Pale yellow and bright cyan: the pair furthest (OKLab, incl. colour-blind sims, worst ΔE 19) from every other chart colour.
   { key: "nonub", color: "var(--s6)", label: "Non-UB", note: "not printed in a Universes Beyond product", has: f => !(f & 2) },
   { key: "nonstd", color: "var(--s7)", label: "Non-Standard", note: "not printed in an expansion or core set", has: f => !(f & 4) },
+  // Pink: the only hue left clear of the other seven for normal vision (closest under colour blindness: Standard gold, ΔE 7.7).
+  { key: "base", color: "var(--s8)", label: "Base printing", note: "the card's regular look: not borderless, showcase, extended or full art, retro frame, special foil, promo or Secret Lair", has: f => f & 8 },
 ];
 const REST_COLOR = "var(--s0)";
 let printOn;
@@ -987,7 +989,7 @@ if (!printOn || typeof printOn !== "object") printOn = { new: true, reprint: tru
 // with its earliest category in that order, then by its next one, and so on, with the plain
 // one-category segment first: with new, Standard, UB, reprints, rest that gives new, new + Standard,
 // new + Standard + UB, new + UB, Standard + UB + reprint, Standard + reprint, UB + reprint, reprint, grey.
-const PRINT_KEYS = ["new", "std", "ub", "reprint", "nonstd", "nonub", "rest"];
+const PRINT_KEYS = ["new", "std", "ub", "reprint", "nonstd", "nonub", "base", "rest"];
 let printOrder;
 try { printOrder = JSON.parse(localStorage.getItem("powercreep-printings-order")); } catch (e) {}
 if (!Array.isArray(printOrder)) printOrder = [];
@@ -1000,8 +1002,8 @@ for (const k of PRINT_KEYS) if (!printOrder.includes(k)) {
 const printRank = k => printOrder.indexOf(k);
 function printCombos() {
   const out = [{ key: "", cats: [] }];
-  for (const base of ["new", "reprint"]) for (const ub of [0, 1]) for (const std of [0, 1]) {
-    const keys = [base, ub ? "ub" : "nonub", std ? "std" : "nonstd"].filter(k => printOn[k]);
+  for (const base of ["new", "reprint"]) for (const ub of [0, 1]) for (const std of [0, 1]) for (const plain of [0, 1]) {
+    const keys = [base, ub ? "ub" : "nonub", std ? "std" : "nonstd", plain && "base"].filter(k => k && printOn[k]);
     const cats = PSERIES.filter(s => keys.includes(s.key)).sort((x, y) => printRank(x.key) - printRank(y.key));
     const key = PSERIES.filter(s => keys.includes(s.key)).map(s => s.key).join("+");
     if (keys.length && !out.some(c => c.key === key)) out.push({ key, cats });
@@ -1158,7 +1160,7 @@ function chartsView() {
       <p>Drag the categories to reorder the bars: leftmost is the bottom. Tick a category to give it its colour; printings in none of the ticked ones are grey. <b>Striped</b> segments are in more than one:
         blue and gold stripes are new cards printed into Standard, for example. Printed into Standard means printed in an expansion or core set,
         the sets that entered Standard when they came out (before Standard began in 1995, every such set counts). Universes Beyond means printed in a UB product
-        (including the D&amp;D sets), so Sol Ring in a Lord of the Rings deck is a UB reprint. Non-UB and Non-Standard are the opposites; they start unticked, since ticking a category and its opposite stripes every printing.</p>
+        (including the D&amp;D sets), so Sol Ring in a Lord of the Rings deck is a UB reprint. Base printing is a card's regular look, without alternate art, special frames or foils, promo stamps or Secret Lair. Non-UB and Non-Standard are the opposites; they start unticked, since ticking a category and its opposite stripes every printing.</p>
       <div id="stack"></div>
     </div>
     <details class="deckform"><summary>Show the numbers as a table</summary>
