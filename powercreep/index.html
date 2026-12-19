@@ -972,12 +972,14 @@ let printOn;
 try { printOn = JSON.parse(localStorage.getItem("powercreep-printings-on")); } catch (e) {}
 if (!printOn || typeof printOn !== "object") printOn = { new: true, reprint: true, ub: true, std: true };
 // A segment is one combination of ticked categories. One category is a solid colour, several are
-// diagonal stripes of each colour, none is grey. Order, bottom to top (user: UB on top), so that
-// segments sharing a colour touch: new, new + Standard, reprint + Standard, reprint, grey, then
-// the Universes Beyond group: reprint + UB, reprint + UB + Standard, new + UB + Standard, new + UB.
+// diagonal stripes of each colour, none is grey. Order, bottom to top, so that segments sharing a
+// colour touch: new, new + Standard, reprint + Standard (the Standard band), then the Universes
+// Beyond group just above it (user: UB above Standard): reprint + UB + Standard, new + UB + Standard,
+// new + UB, reprint + UB, then reprints and grey on top.
 // Unticking a box merges combinations; each keeps its first place.
-const PRINT_ORDER = [["new", 0, 0], ["new", 0, 1], ["reprint", 0, 1], ["reprint", 0, 0], "rest",
-                     ["reprint", 1, 0], ["reprint", 1, 1], ["new", 1, 1], ["new", 1, 0]];
+const PRINT_ORDER = [["new", 0, 0], ["new", 0, 1], ["reprint", 0, 1],
+                     ["reprint", 1, 1], ["new", 1, 1], ["new", 1, 0], ["reprint", 1, 0],
+                     ["reprint", 0, 0], "rest"];
 function printCombos() {
   const out = [];
   for (const o of PRINT_ORDER) {
