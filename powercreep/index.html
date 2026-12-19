@@ -959,12 +959,12 @@ function unbeatenView() {
 
 
 // ---- Charts: every paper printing of every card, by release year (scripts/printings.py) ----
-// Each year holds counts by flag set: 1 = new card, 2 = Universes Beyond, 4 = printed into Standard (expansion or core set).
+// Each year holds counts by flag set: 1 = new card, 2 = printed in a Universes Beyond product, 4 = printed into Standard (expansion or core set).
 // Fixed order: a category keeps its colour whatever is switched off.
 const PSERIES = [
   { key: "new", color: "var(--s1)", label: "New cards", note: "a card's first printing", has: f => f & 1 },
   { key: "reprint", color: "var(--s2)", label: "Reprints", note: "any later printing, including promos and alternate art", has: f => !(f & 1) },
-  { key: "ub", color: "var(--s3)", label: "Universes Beyond", note: "cards that first came out in a Universes Beyond product", has: f => f & 2 },
+  { key: "ub", color: "var(--s3)", label: "Universes Beyond", note: "printed in a Universes Beyond product", has: f => f & 2 },
   { key: "std", color: "var(--s4)", label: "Printed into Standard", note: "printed in an expansion or core set, the sets that go into Standard", has: f => f & 4 },
 ];
 const REST_COLOR = "var(--s0)";
@@ -1131,8 +1131,8 @@ function chartsView() {
         <span><i class="swatch" style="background:${REST_COLOR};width:10px;height:10px"></i>Everything else</span></div>
       <p>Tick a category to give it its colour; printings in none of the ticked ones are grey. <b>Striped</b> segments are in more than one:
         blue and gold stripes are new cards printed into Standard, for example. Printed into Standard means printed in an expansion or core set,
-        the sets that entered Standard when they came out (before Standard began in 1995, every such set counts). Universes Beyond means the card first
-        came out in a UB product, so Sol Ring in a Lord of the Rings deck is a reprint.</p>
+        the sets that entered Standard when they came out (before Standard began in 1995, every such set counts). Universes Beyond means printed in a UB product
+        (including the D&amp;D sets), so Sol Ring in a Lord of the Rings deck is a UB reprint.</p>
       <div id="stack"></div>
     </div>
     <details class="deckform"><summary>Show the numbers as a table</summary>
