@@ -143,7 +143,7 @@
   @media (max-width: 900px) { .maplayout { grid-template-columns: 1fr; } .maplayout #mapinfo { max-height: none; min-height: 0; } }
 
   /* Charts. Series colours are the dark steps of a validated categorical palette, in fixed order. */
-  .viz-root { --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s0: #898781;
+  .viz-root { --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #f5f5a0; --s7: #00d2ff; --s0: #898781;
               --grid: #2c3038; --axis: #3a3f4a; }
   .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
   .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
@@ -972,27 +972,36 @@ const PSERIES = [
   { key: "reprint", color: "var(--s2)", label: "Reprints", note: "any later printing, including promos and alternate art", has: f => !(f & 1) },
   { key: "ub", color: "var(--s3)", label: "Universes Beyond", note: "printed in a Universes Beyond product", has: f => f & 2 },
   { key: "std", color: "var(--s4)", label: "Printed into Standard", note: "printed in an expansion or core set, the sets that go into Standard", has: f => f & 4 },
+  // Inverses (user, 2026-12-18). Pale yellow and bright cyan: the pair furthest (OKLab, incl. colour-blind sims, worst ΔE 19) from every other chart colour.
+  { key: "nonub", color: "var(--s6)", label: "Non-UB", note: "not printed in a Universes Beyond product", has: f => !(f & 2) },
+  { key: "nonstd", color: "var(--s7)", label: "Non-Standard", note: "not printed in an expansion or core set", has: f => !(f & 4) },
 ];
 const REST_COLOR = "var(--s0)";
 let printOn;
 try { printOn = JSON.parse(localStorage.getItem("powercreep-printings-on")); } catch (e) {}
 if (!printOn || typeof printOn !== "object") printOn = { new: true, reprint: true, ub: true, std: true };
+// The inverses start unticked: ticked with their opposite, every printing would be striped.
 // A segment is one combination of ticked categories. One category is a solid colour, several are
 // diagonal stripes of each colour, none is grey ("Everything else"). The user drags the legend chips
 // to set the stack order (left = bottom; localStorage powercreep-printings-order). Each segment sits
 // with its earliest category in that order, then by its next one, and so on, with the plain
 // one-category segment first: with new, Standard, UB, reprints, rest that gives new, new + Standard,
 // new + Standard + UB, new + UB, Standard + UB + reprint, Standard + reprint, UB + reprint, reprint, grey.
-const PRINT_KEYS = ["new", "std", "ub", "reprint", "rest"];
+const PRINT_KEYS = ["new", "std", "ub", "reprint", "nonstd", "nonub", "rest"];
 let printOrder;
 try { printOrder = JSON.parse(localStorage.getItem("powercreep-printings-order")); } catch (e) {}
-if (!Array.isArray(printOrder) || printOrder.length !== PRINT_KEYS.length || !PRINT_KEYS.every(k => printOrder.includes(k)))
-  printOrder = [...PRINT_KEYS];
+if (!Array.isArray(printOrder)) printOrder = [];
+printOrder = printOrder.filter((k, i) => PRINT_KEYS.includes(k) && printOrder.indexOf(k) === i);
+// Categories added since the order was saved go in just before "Everything else".
+for (const k of PRINT_KEYS) if (!printOrder.includes(k)) {
+  const r = printOrder.indexOf("rest");
+  if (k === "rest" || r < 0) printOrder.push(k); else printOrder.splice(r, 0, k);
+}
 const printRank = k => printOrder.indexOf(k);
 function printCombos() {
   const out = [{ key: "", cats: [] }];
   for (const base of ["new", "reprint"]) for (const ub of [0, 1]) for (const std of [0, 1]) {
-    const keys = [base, ub && "ub", std && "std"].filter(k => k && printOn[k]);
+    const keys = [base, ub ? "ub" : "nonub", std ? "std" : "nonstd"].filter(k => printOn[k]);
     const cats = PSERIES.filter(s => keys.includes(s.key)).sort((x, y) => printRank(x.key) - printRank(y.key));
     const key = PSERIES.filter(s => keys.includes(s.key)).map(s => s.key).join("+");
     if (keys.length && !out.some(c => c.key === key)) out.push({ key, cats });
@@ -1149,7 +1158,7 @@ function chartsView() {
       <p>Drag the categories to reorder the bars: leftmost is the bottom. Tick a category to give it its colour; printings in none of the ticked ones are grey. <b>Striped</b> segments are in more than one:
         blue and gold stripes are new cards printed into Standard, for example. Printed into Standard means printed in an expansion or core set,
         the sets that entered Standard when they came out (before Standard began in 1995, every such set counts). Universes Beyond means printed in a UB product
-        (including the D&amp;D sets), so Sol Ring in a Lord of the Rings deck is a UB reprint.</p>
+        (including the D&amp;D sets), so Sol Ring in a Lord of the Rings deck is a UB reprint. Non-UB and Non-Standard are the opposites; they start unticked, since ticking a category and its opposite stripes every printing.</p>
       <div id="stack"></div>
     </div>
     <details class="deckform"><summary>Show the numbers as a table</summary>
