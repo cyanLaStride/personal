@@ -959,13 +959,13 @@ function unbeatenView() {
 
 
 // ---- Charts: every paper printing of every card, by release year (scripts/printings.py) ----
-// Each year holds counts by flag set: 1 = new card, 2 = Universes Beyond, 4 = legal in Standard.
+// Each year holds counts by flag set: 1 = new card, 2 = Universes Beyond, 4 = printed into Standard (expansion or core set).
 // Fixed order, bottom to top: a category keeps its colour whatever is switched off.
 const PSERIES = [
   { key: "new", color: "var(--s1)", label: "New cards", note: "a card's first printing", has: f => f & 1 },
   { key: "reprint", color: "var(--s2)", label: "Reprints", note: "any later printing, including promos and alternate art", has: f => !(f & 1) },
   { key: "ub", color: "var(--s3)", label: "Universes Beyond", note: "cards that first came out in a Universes Beyond product", has: f => f & 2 },
-  { key: "std", color: "var(--s4)", label: "Legal in Standard", note: "cards legal in Standard today", has: f => f & 4 },
+  { key: "std", color: "var(--s4)", label: "Printed into Standard", note: "printed in an expansion or core set, the sets that go into Standard", has: f => f & 4 },
 ];
 const REST = { key: "rest", color: "var(--s0)", label: "Everything else" };
 // When categories overlap, a printing takes the colour of the first ticked one in this order.
@@ -1100,8 +1100,9 @@ function chartsView() {
       <div class="legend printpick">${PSERIES.map(s => `<label title="${s.note}"><input type="checkbox" data-print="${s.key}" ${printOn[s.key] ? "checked" : ""}><i class="swatch" style="background:${printOn[s.key] ? s.color : "transparent"};outline:1px solid ${s.color}"></i>${s.label}</label>`).join("")}
         <span><i class="swatch" style="background:${REST.color};width:10px;height:10px"></i>${REST.label}</span></div>
       <p>Tick a category to give it its colour; unticked printings fall into grey. Where categories overlap, a printing takes the first ticked
-        colour in this order: Universes Beyond, Legal in Standard, New cards, Reprints. Universes Beyond means the card first came out in a UB product,
-        so Sol Ring in a Lord of the Rings deck is a reprint.</p>
+        colour in this order: Universes Beyond, Printed into Standard, New cards, Reprints. Printed into Standard means printed in an expansion or core set,
+        the sets that entered Standard when they came out (before Standard began in 1995, every such set counts). Universes Beyond means the card first came
+        out in a UB product, so Sol Ring in a Lord of the Rings deck is a reprint.</p>
       <div id="stack"></div>
     </div>
     <details class="deckform"><summary>Show the numbers as a table</summary>
