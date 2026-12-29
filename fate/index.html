@@ -1548,13 +1548,24 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
       el("button", { "aria-pressed": String(follow), title: "Move the map to whatever is playing", onclick: () => { follow = !follow; paintBar(); if (follow && s) go(s); } }, "Follow"),
       now ? el("button", { className: "row", style: "border:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;text-align:left", title: now.name, onclick: () => s ? (openSong(s), showOnMap(s)) : toast("Not on the map") }, now.name + " · " + now.artist + (s ? "" : " (not on map)")) : el("span", { className: "dim" }, "Nothing playing"));
   }
+  /* Spotify sometimes plays a different copy of a song (another release, region or remaster) under another id. Match by id, the id it was relinked from, then title + artist. */
+  const norm = t => String(t || "").toLowerCase().replace(/\s*[-\u2013(\[].*?(remaster|version|edit|mix|explicit|mono|stereo|live|deluxe|feat\.?|with ).*$/, "").replace(/\(feat[^)]*\)/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  let named = null, namedFor = null;
+  function onMap(it) {
+    if (!it) return null;
+    const hit = byId.get(it.id) || (it.linked_from && byId.get(it.linked_from.id)); if (hit) return hit;
+    if (namedFor !== songs) { named = new Map(); namedFor = songs; for (const o of songs) { const k = norm(o.t); named.set(k, [...(named.get(k) || []), o]); } }
+    const L = named.get(norm(it.name)) || [], arts = (it.artists || []).map(a => norm(a.name));
+    return L.find(o => arts.some(a => norm(o.a).includes(a))) || (L.length === 1 ? L[0] : null);
+  }
   function go(s) { auto = s.id; openSong(s); showOnMap(s); }
   async function poll() {
     clearTimeout(timer); timer = setTimeout(poll, document.hidden ? 20000 : 5000);
     if (!tok || document.hidden || !songs.length) return;
-    const r = await api("GET", "/me/player/currently-playing"); if (!r.ok && r.status !== 204) return;
+    const r = await api("GET", "/me/player/currently-playing?market=from_token"); if (!r.ok && r.status !== 204) return;
     const it = r.j?.item, was = now?.id;
-    now = it ? { id: it.id, name: it.name, artist: (it.artists || []).map(a => a.name).join(", "), playing: !!r.j.is_playing } : null;
+    const m = onMap(it);
+    now = it ? { id: m ? m.id : it.id, name: it.name, artist: (it.artists || []).map(a => a.name).join(", "), playing: !!r.j.is_playing } : null;
     paintBar();
     if (now && now.id !== was && follow) {
       const s = byId.get(now.id); if (!s) return;
