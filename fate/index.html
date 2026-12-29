@@ -1,0 +1,1547 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>spark // FATE player</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Electrolize&family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: the map fills the screen; thin bars top and bottom; one sheet (bottom on phones, right side on desktop). Deliberately dark only. */
+:root {
+  color-scheme: dark;
+  --bg: #10191f; --panel: #17242c; --line: #2c404b; --fg: #e4eef1; --dim: #8fa7b1;
+  --own: #4fe3e8; --mood: #f0b35a; --genre: #e0839f; --artist: #a893ff; --tag: #8fd67a; --album: #4f9dff; --path: #ff8f5a; --added: #d9d4c7;
+  --display: "Electrolize", "Trebuchet MS", sans-serif;
+  --body: "Inter", system-ui, sans-serif;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--fg); font: 15px/1.45 var(--body); overflow: hidden;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; background: var(--bg); }
+button, input, select { font: inherit; color: inherit; }
+button, .file {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 44px; padding: 0 14px;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+button[aria-pressed="true"] { border-color: var(--own); color: var(--own); }
+button.main { background: var(--own); color: #06262a; border-color: var(--own); font-weight: 600; }
+button:focus-visible, input:focus-visible, select:focus-visible, .file:focus-within { outline: 2px solid var(--own); outline-offset: 2px; }
+input[type=text], input[type=search], select {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; min-height: 44px; padding: 0 12px;
+  width: 100%; box-sizing: border-box; font-size: 16px;
+}
+.top, .bottom {
+  position: fixed; left: 0; right: 0; z-index: 5; pointer-events: none; display: flex; gap: 8px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.top > *, .bottom > * { pointer-events: auto; }
+.top { top: 0; padding-top: calc(10px + env(safe-area-inset-top, 0px)); flex-direction: column; max-width: 420px; }
+.bottom { bottom: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+.bottom { max-width: 560px; }
+@media (max-width: 440px) { .bottom { gap: 5px; } .bottom button { font-size: 14px; padding: 0 3px; } }
+@media (max-width: 345px) { .bottom { gap: 4px; } .bottom button { font-size: 12.5px; padding: 0 2px; } }
+.keyrow { display: flex; align-items: center; gap: 8px; font-size: 14px; min-height: 26px; }
+.keyline { display: inline-block; width: 26px; height: 3px; border-radius: 2px; flex: none; }
+.ring { display: inline-block; width: 12px; height: 12px; border-radius: 50%; flex: none; border: 3px solid; box-sizing: border-box; }
+.order { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; align-items: center; padding: 4px 8px 4px 12px; border-bottom: 1px solid var(--line); }
+.order .num { color: var(--dim); font-size: 13px; }
+.order .acts { display: flex; gap: 4px; }
+.order .acts button { min-width: 40px; padding: 0 8px; }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; flex: none; }
+.bottom button { flex: 1 1 auto; min-width: 0; padding: 0 6px; }
+h1 { font: 400 19px/1.2 var(--display); margin: 0; pointer-events: none; }
+h1 small { font: 13px var(--body); color: var(--dim); margin-left: 8px; }
+h2 { font: 400 20px/1.25 var(--display); margin: 0; overflow-wrap: anywhere; text-wrap: balance; padding-right: 52px; }
+h3 { font: 600 13px/1.3 var(--body); color: var(--dim); margin: 0; }
+.note { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; font-size: 14px; margin: 0; }
+.results { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; max-height: 40vh; overflow: auto; }
+.row { display: flex; width: 100%; box-sizing: border-box; text-align: left; justify-content: flex-start; border: 0; border-radius: 0; border-bottom: 1px solid var(--line); background: none; padding: 8px 12px; min-width: 0; }
+.row span { min-width: 0; overflow-wrap: anywhere; }
+.row i { font-style: normal; color: var(--dim); }
+.sheet {
+  position: fixed; z-index: 8; left: 0; right: 0; bottom: 0; max-height: 46%; box-sizing: border-box; overflow: auto; background: var(--panel);
+  border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; display: flex; flex-direction: column; gap: 14px;
+  padding-block: 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.sheet > * { flex: none; }
+.sheet p { margin: 0; overflow-wrap: anywhere; }
+.dim { color: var(--dim); font-size: 14px; }
+.close { position: absolute; top: 10px; right: max(12px, env(safe-area-inset-right, 0px)); min-width: 44px; padding: 0; }
+.wrap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wrap input[type=text] { flex: 1 1 150px; width: auto; min-width: 0; }
+.group { display: flex; flex-direction: column; gap: 8px; }
+.kind { display: grid; grid-template-columns: 1fr 52px 52px 70px; gap: 6px; align-items: center; min-height: 40px; }
+.kind label { display: flex; justify-content: center; align-items: center; min-height: 40px; }
+input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--own); margin: 0; flex: none; }
+.sw { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 8px; vertical-align: middle; }
+.file { position: relative; overflow: hidden; }
+.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 40px; }
+.list { max-height: 34vh; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+.corner { position: fixed; z-index: 5; top: calc(10px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 8px; }
+.corner button { min-width: 56px; padding: 0 10px; }
+@media (max-width: 520px) { .top { right: 76px; } }
+@media (min-width: 800px) { #sheet:not([hidden]) ~ .corner { right: 376px; } }
+.toast { position: fixed; z-index: 12; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 6px; max-width: 80vw; }
+@media (min-width: 800px) {
+  .sheet { left: auto; top: 0; width: 360px; max-height: none; border-radius: 0; border-top: 0; border-left: 1px solid var(--line); }
+}
+</style>
+
+<canvas id="map" aria-label="Map of songs. Use Find to open a song by name."></canvas>
+<div class="top">
+  <h1>spark // FATE<small id="count"></small></h1>
+  <p class="note" id="banner" role="status">Loading spark // FATE…</p>
+  <div id="finder" class="group" hidden>
+    <input id="find" type="search" placeholder="Find a song, artist or tag" autocomplete="off" aria-label="Find a song, artist or tag">
+    <div id="results" class="results" hidden></div>
+  </div>
+</div>
+<div class="bottom">
+  <button id="bConnect" aria-pressed="false">Connect</button>
+  <button id="bFind" aria-pressed="false">Find</button>
+  <button id="bView">View</button>
+  <button id="bTag">Tag</button>
+  <button id="bPaths">Paths</button>
+  <button id="bLoad">Load</button>
+  <button id="bKey">Key</button>
+</div>
+<div class="sheet" id="sheet" hidden></div>
+<div class="corner"><button id="b3d" aria-pressed="false" title="Show the map in 3D">3D</button><button id="bSpin" aria-pressed="false" title="Turn slowly" hidden>Spin</button><button id="bReset" title="Reset the view: whole map, facing front">Reset</button></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="shim.js"></script>
+<script>
+(function () {
+"use strict";
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const COL = { own: css("--own"), mood: css("--mood"), genre: css("--genre"), artist: css("--artist"), tag: css("--tag"), album: css("--album"), path: css("--path"), added: css("--added"), fg: css("--fg"), dim: css("--dim"), bg: css("--bg"), line: css("--line") };
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (props || {})) { if (k in e) e[k] = props[k]; else e.setAttribute(k, props[k]); }
+  kids.flat().forEach(k => k != null && e.append(k));
+  return e;
+}
+let toastT;
+function toast(t) { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $("toast").hidden = true, 2800); }
+
+/* ---------- reading a file ---------- */
+function parseCSV(text) {
+  const out = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n") { row.push(f); out.push(row); row = []; f = ""; }
+    else if (c !== "\r") f += c;
+  }
+  if (f || row.length) { row.push(f); out.push(row); }
+  return out;
+}
+function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+const num = v => { if (v == null || String(v).trim() === "") return null; const n = Number(v); return isFinite(n) ? n : null; };
+function songsFrom(text) {
+  text = text.replace(/^﻿/, "");
+  const first = text.slice(0, 4000).toLowerCase(), songs = [];
+  if (first.includes("track name")) {
+    const rows = parseCSV(text), head = rows.shift().map(h => h.trim().toLowerCase());
+    const col = (...names) => { for (const n of names) { const i = head.indexOf(n); if (i >= 0) return i; } return -1; };
+    const c = { uri: col("track uri", "spotify id", "track id"), t: col("track name"), a: col("artist name(s)", "artist name"), al: col("album name"),
+      d: col("album release date", "release date"), g: col("artist genres", "genres"), e: col("energy"), v: col("valence"), ac: col("acousticness"), da: col("danceability"), ins: col("instrumentalness"), te: col("tempo"), ad: col("added at") };
+    for (const r of rows) {
+      const get = i => i < 0 ? "" : (r[i] || "").trim();
+      if (!get(c.t)) continue;
+      const m = get(c.uri).match(/([A-Za-z0-9]{22})$/), local = /local/.test(get(c.uri));
+      const a = get(c.a).replace(/\s*;\s*/g, ", ");
+      songs.push({ id: m && !local ? m[1] : "x" + hash((get(c.t) + "|" + a).toLowerCase()), t: get(c.t), a, al: get(c.al), y: get(c.d).slice(0, 4), sp: !!(m && !local),
+        g: [...new Set(get(c.g).split(/[,;|]/).map(s => s.trim().toLowerCase()).filter(Boolean))], e: num(get(c.e)), v: num(get(c.v)), ac: num(get(c.ac)), da: num(get(c.da)), ins: num(get(c.ins)), te: num(get(c.te)), ad: get(c.ad), n: songs.length });
+    }
+  } else {
+    for (const line of text.split(/\r?\n/)) {
+      const m = line.match(/^\s*(.+?)\s+[-–]\s+(.+?)\s*$/); if (!m) continue;
+      songs.push({ id: "x" + hash((m[1] + "|" + m[2]).toLowerCase()), t: m[1], a: m[2], al: "", y: "", sp: false, g: [], e: null, v: null, ac: null, da: null });
+    }
+  }
+  const seen = new Set(), same = new Set(); return songs.filter(s => { const k = (s.t + "|" + s.a).toLowerCase().trim(); if (seen.has(s.id) || same.has(k)) return false; seen.add(s.id); same.add(k); return true; });
+}
+
+/* ---------- state ---------- */
+let songs = [], byId = new Map(), own = [], tags = {}, mbg = {}, guessed = new Set(), names = {}, paths = [], openPathId = null, pins = {}, credits = {}, held = null, homing = new Set(), blank = true, edges = [], adj = new Map(), roster = new Map(), tagged = new Map(), timeline = [], albums = [];
+const view = { lines: { own: true, mood: false, genre: true, artist: true, tag: true, album: true, path: true, added: false }, pull: { own: true, mood: false, genre: true, artist: true, tag: true, album: true, path: true, added: true }, tight: .5, wt: { own: 1, mood: 1, genre: 1, artist: 1, tag: 1, album: 1, path: 1, added: .02 }, k: 0, res: 0, layout: "springs", pin: false };
+try {
+  const now = localStorage.getItem("view5"), old4 = localStorage.getItem("view4"), v = JSON.parse(now || old4 || localStorage.getItem("view3") || "{}");
+  Object.assign(view, v, { lines: { ...view.lines, ...v.lines }, pull: { ...view.pull, ...v.pull }, wt: { ...view.wt, ...v.wt } });
+  if (!now) view.k = 0;
+  if (!localStorage.getItem("terrOff1")) { view.res = 0; localStorage.setItem("terrOff1", "1"); localStorage.setItem("view5", JSON.stringify(view)); }
+  if (!now && !old4) { view.lines.mood = false; view.pull.mood = false; }
+} catch (e) {}
+function saveView() { try { localStorage.setItem("view5", JSON.stringify(view)); } catch (e) {} }
+const moodsOf = s => (tags[s.id] || {}).m || [];
+/* Genres that came with the list, minus ones that say what a song was for and ones removed by hand. */
+const NOT_GENRES = new Set(["score", "soundtrack"]), removedOf = s => (tags[s.id] || {}).h || [], givenOf = s => [...new Set([...(s.g || []), ...(mbg[s.id] || [])])].filter(x => !NOT_GENRES.has(x) && !removedOf(s).includes(x));
+let prefs = { ignore: [], hide: [], artistNo: {}, parentOf: {} };
+const artistDrops = s => (s.artists || []).flatMap(a => prefs.artistNo[a] || []);
+const MAXG = Infinity, allGenresOf = s => { const no = artistDrops(s); return [...new Set([...((tags[s.id] || {}).g || []), ...givenOf(s).filter(x => !no.includes(x))])].filter(x => !prefs.ignore.includes(x)); }, genresOf = s => allGenresOf(s).slice(0, MAXG);
+const KINDS = ["own", "path", "tag", "album", "artist", "genre", "mood", "added"];
+const PATH_COLS = ["#ff8f5a", "#ffd166", "#ef476f", "#06d6a0", "#c77dff", "#4cc9f0", "#f4a261", "#90be6d"], pathCol = p => PATH_COLS[paths.indexOf(p) % PATH_COLS.length];
+const W8 = k => view.pull[k] ? Math.max(0, +view.wt[k] || 0) : 0, usesMood = () => view.pull.mood, shows = k => k === "own" || view.lines[k] || view.pull[k];
+const tagsOf = s => (tags[s.id] || {}).t || [];
+const hasFeel = s => s.e != null && s.v != null;
+
+/* ---------- connections ---------- */
+function nearest(score, k) {
+  if (!k) k = Infinity;
+  const n = songs.length, seen = new Set(), out = [];
+  for (let i = 0; i < n; i++) {
+    const best = [];
+    for (let j = 0; j < n; j++) {
+      if (i === j) continue;
+      const w = score(i, j); if (!(w > 0)) continue;
+      if (k === Infinity) { if (j > i) best.push([j, w]); } else if (best.length < k || w > best[best.length - 1][1]) { best.push([j, w]); best.sort((x, y) => y[1] - x[1]); if (best.length > k) best.pop(); }
+    }
+    for (const [j, w] of best) { const key = i < j ? i + "_" + j : j + "_" + i; if (!seen.has(key)) { seen.add(key); out.push([i, j, w]); } }
+  }
+  return out;
+}
+function rare(lists) { const c = new Map(); lists.forEach(l => l.forEach(x => c.set(x, (c.get(x) || 0) + 1))); const n = lists.length; return x => Math.log(1 + n / (c.get(x) || 1)); }
+function jitter(i, j) { const a = Math.min(i, j), b = Math.max(i, j), x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return (x - Math.floor(x)) * .05; }
+function shared(sets, w, i, j) {
+  const A = sets[i], B = sets[j]; if (!A.size || !B.size) return 0;
+  let both = 0, all = 0; for (const x of A) { const y = w(x); all += y; if (B.has(x)) both += y; } if (!both) return 0;
+  for (const x of B) if (!A.has(x)) all += w(x); return both / all;
+}
+/* Same album: the same name (deluxe and remaster labels aside) and either the same year or a shared artist. */
+const albumName = t => (t || "").replace(/\s*[([][^)\]]*(deluxe|remaster|expanded|anniversary|bonus)[^)\]]*[)\]]/gi, "").trim();
+function albumsOf() {
+  const out = []; songs.forEach(s => { s.album = null; });
+  d3.group(songs.filter(s => albumName(s.al)), s => albumName(s.al).toLowerCase()).forEach(list => {
+    let piles = [];
+    list.forEach(s => { const hit = piles.filter(p => p.some(o => (o.yr || "") === (s.yr || "") || o.artists.some(a => s.artists.includes(a)))); piles = piles.filter(p => !hit.includes(p)); piles.push([...hit.flat(), s]); });
+    piles.forEach(p => { if (p.length > 1) { p.forEach(s => { s.album = p; }); out.push(p); } });
+  });
+  return out;
+}
+function build() {
+  if (!songs.length) return;
+  songs.forEach((s, i) => { s.i = i; s.at = null; });
+  byId = new Map(songs.map(s => [s.id, s])); edges = [];
+  const G = songs.map(genresOf), gs = G.map(x => new Set(x)), gw = rare(G);
+  nearest((i, j) => { const x = shared(gs, gw, i, j); return x ? x + jitter(i, j) : 0; }, view.k).forEach(([i, j, w]) => edges.push({ kind: "genre", w, source: songs[i], target: songs[j] }));
+  const M = songs.map(moodsOf), ms = M.map(x => new Set(x)), mw = rare(M);
+  const F = ["e", "v", "ac", "da", "ins", "te"], FW = [1.2, 1.2, .7, .7, .6, .4];
+  stats = F.map(k => { const a = songs.map(s => s[k]).filter(x => x != null); return [d3.mean(a) || 0, d3.deviation(a) || 1]; });
+  songs.forEach(s => { s.z = hasFeel(s) ? F.map((k, n) => s[k] == null ? 0 : Math.max(-2.5, Math.min(2.5, (s[k] - stats[n][0]) / stats[n][1]))) : null; });
+  if (shows("mood")) nearest((i, j) => {
+    const a = songs[i].z, b = songs[j].z, t = shared(ms, mw, i, j); let w = t ? 1 + t : 0;
+    if (a && b && !(M[i].length && M[j].length && !t)) { let d = 0; for (let n = 0; n < 6; n++) d += ((a[n] - b[n]) * FW[n]) ** 2; d = Math.exp(-d / 2); if (d > .05) w += d; }
+    return w;
+  }, view.k || 40).forEach(([i, j, w]) => edges.push({ kind: "mood", w, source: songs[i], target: songs[j] }));
+  const as = songs.map(s => new Set(s.artists)), aw = rare(songs.map(s => s.artists)), by = new Map();
+  songs.forEach(s => s.artists.forEach(a => { if (!by.has(a)) by.set(a, []); by.get(a).push(s); })); roster = by;
+  const weave = (kind, lists, score, whole = 5) => { const done = new Set(); lists.forEach(list => {
+    if (list.length < 2) return; const full = list.length <= (view.k ? whole : Infinity), root = new Map(list.map(s => [s, s])), top = s => { while (root.get(s) !== s) s = root.get(s); return s; }, pairs = [];
+    list.forEach((s, x) => { for (let y = x + 1; y < list.length; y++) pairs.push([s, list[y], score(s, list[y])]); }); pairs.sort((a, b) => b[2] - a[2]);
+    const n = new Map(list.map(s => [s, 0])), cap = view.k ? Math.max(2, view.k) : Infinity;
+    for (const [s, t, w] of pairs) { const a = top(s), b = top(t), near = n.get(s) < cap && n.get(t) < cap; if (a !== b) root.set(a, b); if (!full && !near && a === b) continue; n.set(s, n.get(s) + 1); n.set(t, n.get(t) + 1); const key = Math.min(s.i, t.i) + "_" + Math.max(s.i, t.i); if (!done.has(key)) { done.add(key); edges.push({ kind, w, source: s, target: t }); } }
+  }); };
+  weave("artist", [...by.values()], (s, t) => (.4 + .6 * shared(as, aw, s.i, t.i) + jitter(s.i, t.i)) * .7);
+  albums = albumsOf(); weave("album", albums, (s, t) => .7 + jitter(s.i, t.i));
+  const L = songs.map(tagsOf), ls = L.map(x => new Set(x)), lw = rare(L);
+  tagged = new Map(); songs.forEach(s => tagsOf(s).forEach(t => { if (!tagged.has(t)) tagged.set(t, []); tagged.get(t).push(s); }));
+  /* Every song in a tag joins every other; each line pulls less in a big tag so it does not swallow the map. */
+  tagged.forEach((list, t) => weave("tag", [list], (s, o) => (1 + shared(ls, lw, s.i, o.i) + jitter(s.i, o.i)) * Math.min(1, 5 / Math.max(1, list.length - 1)), 40));
+  timeline = songs.filter(s => s.n != null || s.ad).slice().sort((a, b) => (a.ad || "").localeCompare(b.ad || "") || (a.n ?? 1e9) - (b.n ?? 1e9)); timeline.forEach((s, i) => { s.at = i; });
+  for (let i = 0; i + 1 < timeline.length; i++) edges.push({ kind: "added", w: 1, source: timeline[i], target: timeline[i + 1] });
+  for (const P of paths) { const L = P.ids.map(id => byId.get(id)).filter(Boolean); for (let i = 0; i < L.length - (P.loop ? 0 : 1); i++) { const a = L[i], b = L[(i + 1) % L.length]; if (a !== b) edges.push({ kind: "path", w: 3, source: a, target: b, path: P, step: i }); } }
+  for (const l of own) { const s = byId.get(l.a), t = byId.get(l.b); if (s && t) edges.push({ kind: "own", w: 5, source: s, target: t, note: l.note, id: l.id }); }
+  adj = new Map(songs.map(s => [s.id, []]));
+  edges.forEach(e => { adj.get(e.source.id).push(e); adj.get(e.target.id).push(e); });
+  $("count").textContent = songs.length + " songs";
+  findTerritories(); makeHubs(); startSim();
+}
+const hue = i => d3.hcl((i * 137.5 + 200) % 360, 50, 72).formatHex();
+let groups = [], stats = [];
+/* Territories: Louvain community detection on the connections themselves. */
+function louvain(n, list, res) {
+  let label = d3.range(n), cur = list, size = n;
+  for (let level = 0; level < 12; level++) {
+    const nb = Array.from({ length: size }, () => new Map()), deg = new Float64Array(size); let m2 = 0;
+    for (const [a, b, w] of cur) { if (a === b) { deg[a] += 2 * w; m2 += 2 * w; continue; } nb[a].set(b, (nb[a].get(b) || 0) + w); nb[b].set(a, (nb[b].get(a) || 0) + w); deg[a] += w; deg[b] += w; m2 += 2 * w; }
+    if (!m2) break;
+    const com = d3.range(size), tot = Float64Array.from(deg); let moved = false;
+    for (let pass = 0; pass < 25; pass++) {
+      let any = false;
+      for (let i = 0; i < size; i++) {
+        const to = new Map(); nb[i].forEach((w, j) => to.set(com[j], (to.get(com[j]) || 0) + w));
+        tot[com[i]] -= deg[i]; let best = com[i], gain = (to.get(best) || 0) - res * tot[best] * deg[i] / m2;
+        to.forEach((w, c) => { const g = w - res * tot[c] * deg[i] / m2; if (g > gain + 1e-9) { gain = g; best = c; } });
+        tot[best] += deg[i]; if (best !== com[i]) { com[i] = best; any = moved = true; }
+      }
+      if (!any) break;
+    }
+    if (!moved) break;
+    const ren = new Map(); com.forEach(c => { if (!ren.has(c)) ren.set(c, ren.size); });
+    label = label.map(x => ren.get(com[x]));
+    const agg = new Map(); for (const [a, b, w] of cur) { const x = ren.get(com[a]), y = ren.get(com[b]), k = Math.min(x, y) * size + Math.max(x, y); agg.set(k, (agg.get(k) || 0) + w); }
+    cur = [...agg].map(([k, w]) => [Math.floor(k / size), k % size, w]); size = ren.size;
+  }
+  return label;
+}
+/* Genre families for colour: a genre's parents are the genres whose words are all in its name (power metal -> metal).
+   Each genre belongs to the biggest family at the top of its tree; the ten biggest families get their own colour. */
+/* Parents of each genre: hand-made rules first (yours, then built-in), otherwise the word rule, closest parents only. */
+const BUILTIN_PARENT = { "electro": "electronic", "electro swing": "swing music", "electropop": "pop", "synthpop": "pop", "electropunk": "punk", "plunderphonics": "electronic", "ytpmv": "plunderphonics", "britpop": "rock", "rockabilly": "rock", "skiffle": "folk", "bluegrass": "country",
+  /* electronic */ "edm": "electronic", "synthwave": "electronic", "house": "electronic", "techno": "electronic", "ambient": "electronic", "chiptune": "electronic", "glitch": "electronic", "idm": "electronic", "future bass": "electronic", "breakcore": "electronic", "vaporwave": "electronic", "chillwave": "electronic", "trip hop": "electronic", "electronica": "electronic", "indietronica": "electronic", "folktronica": "electronic", "hardstyle": "electronic", "eurobeat": "electronic", "eurodance": "electronic", "nightcore": "electronic", "moombahton": "edm", "drum and bass": "electronic", "jungle": "drum and bass", "drumstep": "drum and bass", "dubstep": "electronic", "brostep": "dubstep", "chillstep": "dubstep",
+  /* rock */ "grunge": "alternative rock", "shoegaze": "alternative rock", "aor": "rock", "new wave": "rock", "darkwave": "new wave", "cold wave": "new wave", "neue deutsche welle": "new wave", "neo-psychedelic": "rock",
+  /* punk and metal */ "emo": "punk", "riot grrrl": "punk", "metalcore": "metal", "djent": "metal",
+  /* hip hop */ "rap": "hip hop", "trap": "hip hop", "hyphy": "hip hop", "horrorcore": "hip hop",
+  /* pop and r&b */ "hyperpop": "pop", "europop": "pop", "schlager": "pop", "doo-wop": "r&b", "quiet storm": "r&b", "new jack swing": "r&b",
+  /* jazz */ "swing music": "jazz", "bebop": "jazz", "big band": "jazz", "bossa nova": "jazz",
+  /* classical */ "orchestral": "classical", "opera": "classical", "ballet": "classical", "choral": "classical", "impressionism": "classical", "neoclassical": "classical",
+  /* folk and roots */ "sea shanties": "folk", "celtic": "folk", "medieval": "folk", "polka": "folk", "americana": "folk", "southern gothic": "americana",
+  /* other */ "ccm": "christian", "musicals": "show tunes", "avant-garde": "experimental" };
+const parentRule = g => g in (prefs.parentOf || {}) ? prefs.parentOf[g] : BUILTIN_PARENT[g];
+function genreParents(G) {
+  const has = new Set(G), wd = n => new Set(n.toLowerCase().split(/[\s-]+/).filter(Boolean)), W = new Map(G.map(g => [g, wd(g)]));
+  return new Map(G.map(g => { const rule = parentRule(g); if (rule !== undefined) return [g, rule && has.has(rule) && rule !== g ? [rule] : []];
+    const up = G.filter(p => p !== g && W.get(p).size < W.get(g).size && [...W.get(p)].every(x => W.get(g).has(x)));
+    return [g, up.filter(p => !up.some(q => q !== p && W.get(q).size > W.get(p).size && [...W.get(p)].every(x => W.get(q).has(x))))]; }));
+}
+let famAll = new Map(), famOf = new Map(), famColors = new Map(), famSize = new Map(), famDepth = new Map();
+const FAM_PALETTE = ["#e15759", "#4e79a7", "#f28e2b", "#59a14f", "#b07aa1", "#edc948", "#76b7b2", "#ff9da7", "#9c755f", "#86bcb6"];
+function genreFamilies() {
+  const count = new Map(); songs.forEach(s => genresOf(s).forEach(g => count.set(g, (count.get(g) || 0) + 1)));
+  const G = [...count.keys()];
+  const parents = genreParents(G);
+  const memo = new Map(), top = g => { if (memo.has(g)) return memo.get(g); memo.set(g, [g, 0]); const ps = parents.get(g) || []; let best = [g, 0];
+    if (ps.length) { const opts = ps.map(p => { const [t, d] = top(p); return [t, d + 1]; }); best = opts.sort((a, b) => (count.get(b[0]) || 0) - (count.get(a[0]) || 0))[0]; } memo.set(g, best); return best; };
+  famOf = new Map(); famDepth = new Map(); famSize = new Map(); famAll = new Map();
+  G.forEach(g => { const [t, d] = top(g); famOf.set(g, t); famDepth.set(g, d); });
+  songs.forEach(s => { const g = genresOf(s)[0]; if (g) { const t = famOf.get(g); famSize.set(t, (famSize.get(t) || 0) + 1); } new Set(genresOf(s).map(x => famOf.get(x))).forEach(t => famAll.set(t, (famAll.get(t) || 0) + 1)); });
+  /* Every top-level genre gets a colour: the ten biggest from the palette, the rest spread around the colour wheel by the golden angle. */
+  const roots = [...new Set(G.map(g => famOf.get(g)))].sort((a, b) => (famSize.get(b) || 0) - (famSize.get(a) || 0) || (count.get(b) || 0) - (count.get(a) || 0));
+  /* Similar families get similar colours: families are similar when they share songs or artists. Lay them out to match
+     those similarities (classical MDS), then read each one's angle around the middle as its hue. */
+  const n = roots.length, ix = new Map(roots.map((t, i) => [t, i])), co = Array.from({ length: n }, () => new Float64Array(n)), tot = new Float64Array(n);
+  const bump = (fs, w) => { const l = [...fs].map(f => ix.get(f)).filter(x => x != null); l.forEach(a => { tot[a] += w; l.forEach(b => { if (a !== b) co[a][b] += w; }); }); };
+  songs.forEach(s => bump(new Set(allGenresOf(s).map(g => famOf.get(g)).filter(Boolean)), 1));
+  roster.forEach(list => { if (list.length > 1) bump(new Set(list.flatMap(s => allGenresOf(s).map(g => famOf.get(g))).filter(Boolean)), .5); });
+  const D = Array.from({ length: n }, (_, a) => Array.from({ length: n }, (_, b) => a === b ? 0 : 1 - Math.min(1, co[a][b] / Math.sqrt((tot[a] || 1) * (tot[b] || 1)) * 3)));
+  const B = D.map(r => r.map(x => x * x)), rm = B.map(r => d3.mean(r)), all = d3.mean(rm), M = B.map((r, i) => r.map((x, j) => -.5 * (x - rm[i] - rm[j] + all)));
+  const eig = skip => { let v = roots.map((_, i) => Math.sin(i * 1.7 + (skip ? 2 : 0)) + .1); for (let it = 0; it < 100; it++) { let w = M.map(r => d3.sum(r, (x, j) => x * v[j])); if (skip) { const dot = d3.sum(w, (x, i) => x * skip[i]); w = w.map((x, i) => x - dot * skip[i]); } const nr = Math.hypot(...w) || 1; v = w.map(x => x / nr); } return v; };
+  const v1 = n > 2 ? eig() : roots.map((_, i) => Math.cos(i * 2)), v2 = n > 2 ? eig(v1) : roots.map((_, i) => Math.sin(i * 2));
+  const ang = roots.map((_, i) => Math.atan2(v2[i], v1[i])), order = d3.range(n).sort((a, b) => ang[a] - ang[b]);
+  const hue = new Float64Array(n); order.forEach((i, k) => { hue[i] = (k / n) * 360; });
+  const rot = 25 - hue[0]; famColors = new Map(roots.map((t, i) => [t, d3.hcl((hue[i] + rot + 360) % 360, i < 10 ? 62 : 46, i < 10 ? 66 : 60 + (i % 2) * 10).formatHex()]));
+}
+const famCol = g => { const t = famOf.get(g), c = famColors.get(t); if (!c) return "#7d8b92"; const d = famDepth.get(g) || 0; return d ? d3.color(c).brighter(.35 * Math.min(2, d)).formatHex() : c; };
+const hubCol = h => { const g = h.parts.find(p => p[0] === "genre"); if (g && h.kinds.length === 1) return famCol(g[1]); const c = new Map(); h.members.forEach(s => { const k = genresOf(s)[0]; if (k) { const f = famCol(k); c.set(f, (c.get(f) || 0) + 1); } }); return c.size ? [...c].sort((a, b) => b[1] - a[1])[0][0] : COL[h.kind]; };
+function findTerritories() {
+  const use = edges.filter(e => W8(e.kind) > 0), lab = view.res > 0 && !hubMode() ? louvain(songs.length, use.map(e => [e.source.i, e.target.i, e.w * W8(e.kind)]), view.res) : songs.map(s => s.i);
+  const by = d3.group(songs, s => lab[s.i]); groups = [];
+  songs.forEach(s => { s.group = null; s.col = COL.dim; s.deg = adj.get(s.id).filter(e => e.kind === "own").length; });
+  if (view.res > 0 && !hubMode()) by.forEach(list => { if (list.length >= 3) groups.push({ songs: list }); });
+  else { genreFamilies(); songs.forEach(s => { const g = genresOf(s)[0]; s.col = g ? famCol(g) : COL.dim; }); }
+  groups.sort((a, b) => b.songs.length - a.songs.length);
+  groups.forEach((g, i) => { g.col = hue(i); g.songs.forEach(s => { s.group = g; s.col = g.col; }); });
+  groups.forEach(g => {
+    const pull = new Map(g.songs.map(s => [s, 0])); g.inside = 0; g.border = new Map();
+    use.forEach(e => { const a = e.source.group === g, b = e.target.group === g; if (a && b) { g.inside++; pull.set(e.source, pull.get(e.source) + e.w); pull.set(e.target, pull.get(e.target) + e.w); } else if (a || b) { const o = (a ? e.target : e.source).group; if (o) g.border.set(o, (g.border.get(o) || 0) + e.w * W8(e.kind)); } });
+    g.songs.sort((a, b) => pull.get(b) - pull.get(a)); g.core = g.songs[0]; describe(g);
+  });
+  nameAll();
+  groups.forEach(g => { const named = g.songs.find(s => names[s.id]); g.name = named ? names[named.id] : g.auto; g.brief = named ? g.name : g.tiny; });
+}
+/* Names come from the songs: your mood tags, then the genres and artists a territory holds more of than the rest. Each word is used once. */
+function describe(g) {
+  const Z = g.songs.filter(s => s.z), n = g.songs.length, W = [["quiet", "loud"], ["sad", "happy"], ["electric", "acoustic"], ["undanceable", "danceable"], ["vocal", "instrumental"], ["slow", "fast"]];
+  g.ad = Z.length < n / 2 ? [] : W.map((w, k) => { const m = d3.mean(Z, s => s.z[k]); return [m < 0 ? w[0] : w[1], Math.abs(m) * [1.15, 1.15, .95, .9, .95, .75][k]]; }).filter(x => x[1] > .4 && x[0] !== "undanceable" && x[0] !== "vocal").sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  if (!usesMood()) g.ad = [];
+  g.about = g.ad.slice(0, 4).join(", ");
+}
+function nameAll() {
+  const N = songs.length, kinds = { t: tagsOf, m: moodsOf, g: genresOf, a: s => s.artists }, all = [];
+  groups.forEach(g => { g.pick = { t: [], m: [], g: [], a: [] }; });
+  for (const k in kinds) {
+    const f = kinds[k], total = new Map(); songs.forEach(s => f(s).forEach(x => total.set(x, (total.get(x) || 0) + 1)));
+    groups.forEach(g => {
+      const n = g.songs.length, c = new Map(); g.songs.forEach(s => f(s).forEach(x => c.set(x, (c.get(x) || 0) + 1)));
+      c.forEach((v, x) => { const lift = v / n / (total.get(x) / N); if (v >= 3 && lift > 1.5 && (k === "a" || v / n >= (k === "m" || k === "t" ? .2 : .1))) all.push({ k, g, x, v, score: v * Math.log(lift) * Math.sqrt(v / total.get(x)) }); });
+    });
+  }
+  all.sort((a, b) => b.score - a.score || (a.x < b.x ? -1 : 1));
+  const taken = new Set();
+  for (const c of all) {
+    const mine = c.g.pick[c.k], key = c.k + c.x; if (taken.has(key) || mine.length >= (c.k === "m" || c.k === "t" ? 1 : 2)) continue;
+    const has = s => kinds[c.k](s).includes(c.x);
+    if (mine.length) { const old = c.g.songs.filter(s => has(s) && mine.some(m => kinds[c.k](s).includes(m.x))).length; if (old > c.v * .5) continue; }
+    mine.push(c); taken.add(key);
+  }
+  const used = new Set();
+  groups.forEach(g => {
+    const p = g.pick, kind = [...p.t.map(c => c.x), ...p.m.map(c => c.x), ...p.g.slice(0, 1).map(c => c.x)].join(" "), who = p.a.slice(0, kind ? 1 : 2).map(c => c.x);
+    const head = kind || (g.ad[0] || ""), out = [head, who.join(" + ")].filter(Boolean).join(" · ");
+    const big = d3.greatest(d3.rollups(g.songs.filter(s => s.album), v => v.length, s => s.album), x => x[1]), lp = big && big[1] >= g.songs.length / 2 ? albumName(big[0][0].al).replace(/\s*[([].*$/, "") : "";
+    g.auto = !who.length && !kind ? lp || "around " + g.core.t : out; if (used.has(g.auto)) g.auto += " · " + g.core.t; used.add(g.auto);
+    g.tiny = kind || who[0] || g.auto;
+    g.holds = [...p.t, ...p.m, ...p.g, ...p.a].map(c => c.x);
+  });
+}
+
+/* Land: each song's patch of map, joined with its territory and cut where it meets another. */
+/* Tightness: lower means weaker pulls and more room everywhere. */
+const POSKEY = "pos11";
+const SP = () => 1 / Math.sqrt(Math.max(.1, Math.min(2, +view.tight || .5)));
+let RAD = 20; let land = [], borders = null;
+function survey() {
+  RAD = 20 * SP();
+  const del = d3.Delaunay.from(songs, s => s.x, s => s.y), bx = d3.extent(songs, s => s.x), by = d3.extent(songs, s => s.y), vor = del.voronoi([bx[0] - 60, by[0] - 60, bx[1] + 60, by[1] + 60]), M = 14, unit = d3.range(M).map(i => [Math.cos(i / M * 6.28319) * RAD, Math.sin(i / M * 6.28319) * RAD]);
+  land = groups.map(g => ({ g, fill: new Path2D(), coast: new Path2D() })); const at = new Map(land.map(l => [l.g, l]));
+  songs.forEach((s, i) => {
+    const l = at.get(s.group); if (!l) return; let poly = unit.map(p => [p[0] + s.x, p[1] + s.y]);
+    for (const j of del.neighbors(i)) {
+      const o = songs[j], dx = o.x - s.x, dy = o.y - s.y, d2 = dx * dx + dy * dy; if (d2 > 4 * RAD * RAD || !d2) continue;
+      const f = p => (p[0] - s.x) * dx + (p[1] - s.y) * dy - d2 / 2, out = [];
+      poly.forEach((p, k) => { const q = poly[(k + 1) % poly.length], a = f(p), b = f(q); if (a <= 0) out.push(p); if (a * b < 0) { const t = a / (a - b); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } });
+      poly = out; if (poly.length < 3) break;
+    }
+    if (poly.length < 3) return;
+    poly.forEach((p, k) => { k ? l.fill.lineTo(p[0], p[1]) : l.fill.moveTo(p[0], p[1]); }); l.fill.closePath();
+    poly.forEach((p, k) => { const q = poly[(k + 1) % poly.length], far = r => Math.hypot(r[0] - s.x, r[1] - s.y) > RAD * .965; if (far(p) && far(q) && far([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2])) { l.coast.moveTo(p[0], p[1]); l.coast.lineTo(q[0], q[1]); } });
+  });
+  groups.forEach(g => { g.touch = new Set(); }); borders = new Path2D(); const { halfedges: H2, triangles: tri } = del, cc = vor.circumcenters;
+  for (let e = 0; e < H2.length; e++) {
+    const o = H2[e]; if (o < e) continue; const a = songs[tri[e]], b = songs[tri[o]]; if (a.group === b.group || !a.group || !b.group) continue;
+    const d = Math.hypot(a.x - b.x, a.y - b.y); if (d >= 2 * RAD || !d) continue; a.group.touch.add(b.group); b.group.touch.add(a.group);
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, ux = -(b.y - a.y) / d, uy = (b.x - a.x) / d, h = Math.sqrt(RAD * RAD - d * d / 4), p = t => { const c = Math.floor(t / 3) * 2; return (cc[c] - mx) * ux + (cc[c + 1] - my) * uy; };
+    const t0 = Math.max(-h, Math.min(p(e), p(o))), t1 = Math.min(h, Math.max(p(e), p(o))); if (t1 <= t0) continue;
+    borders.moveTo(mx + ux * t0, my + uy * t0); borders.lineTo(mx + ux * t1, my + uy * t1);
+  }
+  groups.forEach(g => { center(g); g.box = [...d3.extent(g.songs, s => s.x), ...d3.extent(g.songs, s => s.y)]; });
+}
+
+/* ---------- layout ---------- */
+const canvas = $("map"), ctx = canvas.getContext("2d");
+let W = 0, H = 0, T = d3.zoomIdentity, sim, touched = false, sel = null, hover = null, connect = false, from = null, rubber = null, matches = null, queued = false, mark = null;
+/* A released song, and whatever it pulled along, heads home through other land instead of getting stuck behind it. */
+function goHome(s) { [s, ...(adj.get(s.id) || []).map(e => e.source === s ? e.target : e.source)].forEach(o => { if (o.group && o.fx == null) homing.add(o); }); }
+/* A territory's middle, leaving out songs dragged elsewhere. */
+function center(g) { const free = g.songs.filter(s => s.fx == null), l = free.length ? free : g.songs; g.x = d3.mean(l, s => s.x); g.y = d3.mean(l, s => s.y); }
+let finish = () => {}, finishThen = null;
+function settle(a) { if (calm) { sim.alpha(a); while (sim.alpha() > .015) sim.tick(); finish(); } else sim.alpha(Math.max(a, sim.alpha())).restart(); }
+function letGo(list) { touched = true; list.forEach(s => { delete pins[s.id]; s.fx = s.fy = null; goHome(s); }); savePins(); settle(.15); }
+function pinHere(s) { touched = true; s.fx = s.x; s.fy = s.y; pins[s.id] = [Math.round(s.x), Math.round(s.y)]; savePins(); draw(); }
+/* Where territories go. Connected ones are pulled together until they touch, the rest keep a stretch of sea between them; then try moves and keep what helps. */
+let SEA = 58; const sizeOf = g => (10 * Math.sqrt(g.songs.length) + 9) * SP();
+function wants() { groups.forEach(g => { g.want = [...g.border].filter(([o, n]) => n >= .6).map(([o, n]) => [o, n / Math.sqrt(Math.min(g.songs.length, o.songs.length)) + n * .08]).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([o, v], k) => [o, [1, .75, .5, .35, .25][k] * Math.min(1, v)]); }); groups.forEach(g => { g.kin = new Set(g.want.map(x => x[0])); }); groups.forEach(g => g.kin.forEach(o => o.kin.add(g))); }
+function arrange(from, ms = 3000) {
+  SEA = 58 * SP() * SP();
+  wants();
+  const n = groups.length, R = groups.map(sizeOf), rnd = d3.randomLcg(.618), ix = new Map(groups.map((g, i) => [g, i])), want = [], near = groups.map(g => groups.map(o => g.kin.has(o))), tall = W < 800;
+  groups.forEach((g, i) => g.want.forEach(([o, w]) => want.push([i, ix.get(o), w])));
+  const gx = tall ? .03 : .008, gy = tall ? .006 : .02, span = 160 * Math.sqrt(n);
+  const relax = (P, steps) => {
+    for (let t = 0; t < steps; t++) {
+      const c = .5 * (1 - t / steps);
+      for (const [a, b, w] of want) { const dx = P[b][0] - P[a][0], dy = P[b][1] - P[a][1], d = Math.hypot(dx, dy) || 1, f = Math.max(0, d - R[a] - R[b]) / d * c * (.12 + .5 * w) * .6, m = R[b] * R[b] / (R[a] * R[a] + R[b] * R[b]); P[a][0] += dx * f * m; P[a][1] += dy * f * m; P[b][0] -= dx * f * (1 - m); P[b][1] -= dy * f * (1 - m); }
+      for (const q of P) { q[0] -= q[0] * gx * c; q[1] -= q[1] * gy * c; }
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const dx = P[j][0] - P[i][0], dy = P[j][1] - P[i][1], o2 = R[i] + R[j] + (near[i][j] ? -4 : SEA), d2 = dx * dx + dy * dy; if (d2 >= o2 * o2) continue; const d = Math.sqrt(d2) || 1, f = (o2 - d) / d * .5, m = R[j] * R[j] / (R[i] * R[i] + R[j] * R[j]); P[i][0] -= dx * f * m; P[i][1] -= dy * f * m; P[j][0] += dx * f * (1 - m); P[j][1] += dy * f * (1 - m); }
+    }
+    return P;
+  };
+  const score = P => { let v = 0; for (const [a, b, w] of want) { const gap = Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]) - R[a] - R[b]; v += gap < 14 ? w : -w * Math.min(1.5, gap / 300); } return v; };
+  let best = from ? relax(groups.map(g => [g.x, g.y]), 60) : null, bs = best ? score(best) : -1e9; const end = performance.now() + ms;
+  for (let k = 0; k < (from ? 6 : 14) && (!best || performance.now() < end - ms / 2); k++) { const P = relax(groups.map(() => [(rnd() - .5) * span * (tall ? .6 : 1.4), (rnd() - .5) * span * (tall ? 1.6 : .8)]), 200), v = score(P); if (v > bs) { bs = v; best = P; } }
+  const linked = d3.range(n).filter(i => groups[i].want.length);
+  for (let k = 0; k < (from ? 2500 : 700) && linked.length > 1 && performance.now() < end; k++) {
+    const P = best.map(q => q.slice()), a = linked[Math.floor(rnd() * linked.length)], w = groups[a].want, b = ix.get(w[Math.floor(rnd() * Math.min(2, w.length))][0]), an = rnd() * 6.2832, d = R[a] + R[b];
+    P[a] = [P[b][0] + Math.cos(an) * d, P[b][1] + Math.sin(an) * d]; relax(P, 45); const v = score(P); if (v > bs) { bs = v; best = P; }
+  }
+  groups.forEach((g, i) => { g.x = best[i][0]; g.y = best[i][1]; });
+}
+/* Tidy up: better spots for territories, then each song turned toward what it links to. */
+let before = null;
+const lineLength = () => d3.sum(edges.filter(e => view.lines[e.kind] || view.pull[e.kind]), e => Math.hypot(e.source.x - e.target.x, e.source.y - e.target.y));
+function detangle() {
+  if (!songs.length) return;
+  if (!groups.length) { beforeNodes = null; before = songs.map(s => [s.x, s.y]); touched = true; const was = lineLength(); finishThen = () => { const now = lineLength(); toast(now < was ? "Lines are " + Math.round((1 - now / was) * 100) + "% shorter. Undo it under View." : "That didn't help much. Undo it under View."); }; settle(1); return; }
+  beforeNodes = null; before = songs.map(s => [s.x, s.y]); const was = lineLength(); touched = true;
+  groups.forEach(g => center(g)); const old = new Map(groups.map(g => [g, [g.x, g.y]])); wants(); arrange(true, 2500);
+  groups.forEach(g => {
+    const [ox, oy] = old.get(g), dx = g.x - ox, dy = g.y - oy, free = g.songs.filter(s => s.fx == null), n = free.length;
+    if (n) shape(g, free, pullFor(g));
+    g.songs.filter(s => s.fx != null).forEach(s => { s.fx += dx; s.fy += dy; s.x = s.fx; s.y = s.fy; if (pins[s.id]) pins[s.id] = [Math.round(s.fx), Math.round(s.fy)]; });
+  });
+  songs.filter(s => !s.group && s.fx == null).forEach(s => { const o = (adj.get(s.id) || []).map(e => e.source === s ? e.target : e.source)[0]; if (o && !o.group && o.x != null) { s.x = o.x + 16; s.y = o.y + 4; } });
+  savePins(); survey(); draw();
+  finishThen = () => { const now = lineLength(); toast(now < was ? "Lines are " + Math.round((1 - now / was) * 100) + "% shorter. Undo it under View." : "That didn't help much. Undo it under View."); };
+  settle(.5);
+}
+/* Lay a territory out from its own links: songs a few steps apart end up apart (classical MDS on hop counts), then turned so outward links face the territories they point to. */
+function pullFor(g) {
+  return s => { let x = 0, y = 0; (adj.get(s.id) || []).forEach(e => { if (!view.pull[e.kind]) return; const o = e.source === s ? e.target : e.source; if (o.group === g) return; const tx = (o.group ? o.group.x : o.x) - g.x, ty = (o.group ? o.group.y : o.y) - g.y, d = Math.hypot(tx, ty) || 1; x += tx / d * e.w; y += ty / d * e.w; }); return [x, y]; };
+}
+function shape(g, list, pull) {
+  const n = list.length, at = new Map(list.map((s, i) => [s, i])), nb = list.map(s => (adj.get(s.id) || []).filter(e => view.pull[e.kind]).map(e => at.get(e.source === s ? e.target : e.source)).filter(x => x != null));
+  const D = list.map((_, a) => { const d = new Array(n).fill(-1), q = [a]; d[a] = 0; for (let h = 0; h < q.length; h++) for (const b of nb[q[h]]) if (d[b] < 0) { d[b] = d[q[h]] + 1; q.push(b); } const far = Math.max(1, ...d) + 1; return d.map(x => x < 0 ? far : x); });
+  const B = D.map(r => r.map(x => x * x)), rm = B.map(r => d3.mean(r)), all = d3.mean(rm), M = B.map((r, i) => r.map((x, j) => -.5 * (x - rm[i] - rm[j] + all)));
+  const eig = skip => { let v = list.map((_, i) => Math.sin(i * 1.7 + (skip ? 2 : 0)) + .1), lam = 0; for (let it = 0; it < 60; it++) { let w = M.map(r => d3.sum(r, (x, j) => x * v[j])); if (skip) { const dot = d3.sum(w, (x, i) => x * skip[i]); w = w.map((x, i) => x - dot * skip[i]); } lam = Math.hypot(...w) || 1; v = w.map(x => x / lam); } return [v, lam]; };
+  const [v1, l1] = eig(), [v2, l2] = eig(v1), P = list.map((_, i) => [v1[i] * Math.sqrt(l1), v2[i] * Math.sqrt(l2)]);
+  const want = list.map(pull); let best = null, bv = -Infinity;
+  for (const flip of [1, -1]) for (let a = 0; a < 6.283; a += .2618) { const c = Math.cos(a), sn = Math.sin(a), v = d3.sum(P, ([x, y], i) => { const X = c * x - sn * y * flip, Y = sn * x + c * y * flip; return X * want[i][0] + Y * want[i][1]; }); if (v > bv) { bv = v; best = [c, sn, flip]; } }
+  const [c, sn, flip] = best, rad = Math.max(1e-6, d3.max(P, ([x, y]) => Math.hypot(x, y))), R = (9.5 * Math.sqrt(n) + 2) * SP();
+  list.forEach((s, i) => { const [x, y] = P[i], X = c * x - sn * y * flip, Y = sn * x + c * y * flip; s.x = g.x + X / rad * R + Math.sin(i) * .5; s.y = g.y + Y / rad * R + Math.cos(i) * .5; s.vx = s.vy = 0; });
+}
+/* Throw every song somewhere random and let the forces sort it out. Pinned songs stay put. */
+function scramble() {
+  if (!songs.length) return;
+  beforeNodes = null; before = songs.map(s => [s.x, s.y]); touched = true; const half = Math.sqrt(songs.length) * 40 * SP();
+  songs.forEach(s => { if (s.fx != null) return; s.x = (Math.random() - .5) * 2 * half; s.y = (Math.random() - .5) * 2 * half; s.vx = s.vy = 0; });
+  survey(); touched = false; fit(); draw(); finishThen = () => toast("Settled. Undo it under View."); settle(1);
+}
+function undoDetangle() { if (!before) return; (beforeNodes || songs).forEach((s, i) => { if (before[i]) { s.x = before[i][0]; s.y = before[i][1]; s.vx = s.vy = 0; } }); beforeNodes = null; before = null; survey(); draw(); finishThen = () => toast("Put back"); settle(.05); }
+/* Songs with no territory are scattered over the open sea. */
+function scatter(list) {
+  const rnd = d3.randomLcg(.31), gs = groups.filter(g => g.x != null), x = d3.extent(gs, g => g.x), y = d3.extent(gs, g => g.y), cx = (x[0] + x[1]) / 2 || 0, cy = (y[0] + y[1]) / 2 || 0, rx = (x[1] - x[0]) / 2 + 130 || 300, ry = (y[1] - y[0]) / 2 + 130 || 300, put = [], cell = new Map(), key = (a, b) => Math.floor(a / 40) + "," + Math.floor(b / 40);
+  list.forEach(s => {
+    const mate = (adj.get(s.id) || []).map(e => e.source === s ? e.target : e.source).find(o => !o.group && o.x != null);
+    if (mate) { s.x = mate.x + 14; s.y = mate.y + 6; return; }
+    let spot = null;
+    for (let k = 0; k < 60; k++) { const a = rnd() * 6.2832, q = Math.sqrt(rnd()), px = cx + Math.cos(a) * rx * q, py = cy + Math.sin(a) * ry * q, room = 34 * SP() * (1 - k / 70); if (gs.some(g => Math.hypot(g.x - px, g.y - py) < sizeOf(g) + 24)) continue; spot = [px, py]; let clash = false; for (let u = -1; u < 2 && !clash; u++) for (let v = -1; v < 2; v++) if ((cell.get(key(px + u * 40, py + v * 40)) || []).some(o => Math.hypot(o[0] - px, o[1] - py) < room)) { clash = true; break; } if (!clash) break; }
+    if (!spot) spot = [cx + (rnd() - .5) * rx * 2.2, cy + ry + rnd() * 60];
+    s.x = spot[0]; s.y = spot[1]; const k = key(...spot); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(spot);
+  });
+}
+const LIVE = .06, warmth = () => view.live && !calm ? LIVE : 0;
+function savePos() { if (!blank) try { localStorage.setItem(POSKEY, JSON.stringify(Object.fromEntries(songs.map(s => [s.id, [Math.round(s.x), Math.round(s.y)]])))); } catch (e) {} }
+function setLive(on) { view.live = !!on; saveView(); if (V3.on) { V3.target = warmth(); if (on) V3.alpha = Math.max(V3.alpha, LIVE); else save3(true); run3(); return; } if (sim && !calm) { sim.alphaTarget(warmth()); if (on) sim.restart(); } }
+/* Best fit: one answer for the whole map. Distance between two songs = the cheapest route between them through counted connections
+   (strong connections are short). Classical MDS then finds the single flat arrangement whose distances match those best overall. */
+function bestFit() {
+  const N = songs.length; if (N < 3) return; const t0 = performance.now(), nb = songs.map(() => new Map());
+  for (const e of edges) { const k = W8(e.kind); if (!(k > 0)) continue; const L = Math.max(.35, Math.min(3, 1 / Math.sqrt(e.w * k))), a = e.source.i, b = e.target.i; if (a === b) continue; if (!(nb[a].get(b) <= L)) { nb[a].set(b, L); nb[b].set(a, L); } }
+  const adjL = nb.map(m => [...m]), D = new Float64Array(N * N).fill(Infinity), dist = new Float64Array(N);
+  for (let src = 0; src < N; src++) {
+    dist.fill(Infinity); dist[src] = 0; const heap = [[0, src]];
+    while (heap.length) {
+      let top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; } }
+      const [d, u] = top; if (d > dist[u]) continue;
+      for (const [v, L] of adjL[u]) { const nd = d + L; if (nd < dist[v]) { dist[v] = nd; heap.push([nd, v]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[i], heap[p]] = [heap[p], heap[i]]; i = p; } } }
+    }
+    D.set(dist, src * N);
+  }
+  const sample = []; for (let i = 0; i < D.length; i += 97) if (D[i] < Infinity && D[i] > 0) sample.push(D[i]); sample.sort((a, b) => a - b);
+  const far = (sample[Math.floor(sample.length * .9)] || 1) * 1.1;
+  for (let i = 0; i < D.length; i++) D[i] = Math.min(D[i], far);
+  const G = Float64Array.from(D); for (let i = 0; i < D.length; i++) D[i] = D[i] * D[i];
+  const rm = new Float64Array(N); let all = 0; for (let i = 0; i < N; i++) { let t = 0; for (let j = 0; j < N; j++) t += D[i * N + j]; rm[i] = t / N; all += t; } all /= N * N;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) D[i * N + j] = -.5 * (D[i * N + j] - rm[i] - rm[j] + all);
+  const eig = skip => { let v = new Float64Array(N).map((_, i) => Math.sin(i * 1.7 + (skip ? 2 : 0)) + .1), lam = 0;
+    for (let it = 0; it < 120; it++) { const w = new Float64Array(N); for (let i = 0; i < N; i++) { let t = 0; const o = i * N; for (let j = 0; j < N; j++) t += D[o + j] * v[j]; w[i] = t; }
+      if (skip) { let dot = 0; for (let i = 0; i < N; i++) dot += w[i] * skip[i]; for (let i = 0; i < N; i++) w[i] -= dot * skip[i]; }
+      let nrm = 0; for (let i = 0; i < N; i++) nrm += w[i] * w[i]; lam = Math.sqrt(nrm) || 1; for (let i = 0; i < N; i++) w[i] /= lam; v = w; }
+    return [v, lam]; };
+  const [v1, l1] = eig(), [v2, l2] = eig(v1), first = timeline[0] || songs[0], f = first.i, sx = v1[f] > 0 ? -1 : 1, sy = v2[f] > 0 ? -1 : 1;
+  const P = songs.map((_, i) => [sx * v1[i] * Math.sqrt(l1), sy * v2[i] * Math.sqrt(l2)]), nn = [];
+  /* Stress majorization (SMACOF): every song moves to where all its target distances fit best, near ones weighted most. */
+  for (let it = 0; it < (view.layout === "mds" ? 0 : 60); it++) {
+    const Q = new Array(N);
+    for (let i = 0; i < N; i++) { let x = 0, y = 0, ws = 0; const o = i * N, pi = P[i];
+      for (let j = 0; j < N; j++) { if (j === i) continue; const d = G[o + j]; if (!(d > 0)) continue; const w = 1 / (d * d), pj = P[j], dx = pi[0] - pj[0], dy = pi[1] - pj[1], cur = Math.hypot(dx, dy) || 1e-6;
+        x += w * (pj[0] + d * dx / cur); y += w * (pj[1] + d * dy / cur); ws += w; }
+      Q[i] = ws ? [x / ws, y / ws] : pi; }
+    for (let i = 0; i < N; i++) P[i] = Q[i];
+  }
+  for (let i = 0; i < N; i += 3) { let b = Infinity; for (let j = 0; j < N; j++) if (j !== i) { const d = Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]); if (d > 1e-9 && d < b) b = d; } if (b < Infinity) nn.push(b); }
+  const k = 16 * SP() / (d3.median(nn) || 1);
+  songs.forEach((s, i) => { if (s.fx != null) return; s.x = P[i][0] * k + Math.sin(i * 12.9898) * .5; s.y = P[i][1] * k + Math.cos(i * 78.233) * .5; s.vx = s.vy = 0; });
+  bestMs = performance.now() - t0;
+}
+let bestMs = 0;
+/* Hubs: every tag, album, artist and genre with 2+ songs becomes one labelled point; its songs attach to it by a spoke
+   instead of linking to each other. Your links, paths and order added stay song to song. */
+const HUBKINDS = ["tag", "album", "artist", "genre"];
+let hubs = [], spokes = [], litHub = null;
+const hubMode = () => view.layout === "hubs";
+function makeHubs() {
+  const old = new Map(hubs.map(h => [h.id, h])); hubs = []; spokes = [];
+  if (!hubMode()) return;
+  /* Groups with exactly the same songs become one hub (or one line, if it is just two songs). */
+  const cand = new Map(), add = (kind, name, list) => { if (list.length < 2 || prefs.hide.includes(kind + ":" + name) || !(view.lines[kind] || W8(kind) > 0)) return; const key = list.map(s => s.id).sort().join(","); if (!cand.has(key)) cand.set(key, { parts: [], list }); cand.get(key).parts.push([kind, name]); };
+  tagged.forEach((l, t) => add("tag", t, l)); albums.forEach(p => add("album", albumName(p[0].al), p)); roster.forEach((l, a) => add("artist", a, l));
+  const G = new Map(); songs.forEach(s => genresOf(s).forEach(g => { if (!G.has(g)) G.set(g, []); G.get(g).push(s); })); G.forEach((l, g) => add("genre", g, l));
+  const pairs = [];
+  cand.forEach(({ parts, list }) => {
+    parts.sort((a, b) => HUBKINDS.indexOf(a[0]) - HUBKINDS.indexOf(b[0]));
+    if (list.length === 2) { pairs.push({ source: list[0], target: list[1], kind: parts[0][0], spoke: true, pair: true }); return; }
+    const id = parts.map(p => p[0] + ":" + p[1]).join("|"), o = old.get(id), seen = new Set(), names = parts.slice().sort((a, b) => ["tag", "artist", "album", "genre"].indexOf(a[0]) - ["tag", "artist", "album", "genre"].indexOf(b[0])).map(p => p[1]).filter(n => { const k = n.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+    hubs.push({ id, parts, kind: parts[0][0], kinds: [...new Set(parts.map(p => p[0]))], name: names.join(" \u00b7 "), label: names[0] + (names.length > 1 ? " +" + (names.length - 1) : ""), hub: true, members: list, x: o ? o.x : undefined, y: o ? o.y : undefined, vx: 0, vy: 0 });
+  });
+  spokes = [...hubs.flatMap(h => h.members.map(s => ({ source: s, target: h, kind: h.kind, spoke: true }))), ...pairs];
+  /* Genre family: a genre hub links to the genre hubs whose name's words are all in its own (power metal -> metal), closest parents only. */
+  const byName = new Map(); hubs.forEach(h => { if (h.kinds.length === 1 && h.kind === "genre") byName.set(h.parts[0][1], h); });
+  const hubG = new Map(); hubs.forEach(h => h.parts.forEach(([k, n]) => { if (k === "genre") hubG.set(n, h); }));
+  const allG = [...new Set([...hubG.keys(), ...songs.flatMap(genresOf)])], par = genreParents(allG), fam = new Set();
+  const nearestHub = g => { const seen = new Set(), out = []; let st = [...(par.get(g) || [])]; while (st.length) { const p = st.shift(); if (seen.has(p)) continue; seen.add(p); if (byName.has(p)) out.push(byName.get(p)); else st.push(...(par.get(p) || [])); } return out; };
+  hubG.forEach((h, g) => nearestHub(g).forEach(p => { if (p === h) return; const key = h.id + ">" + p.id; if (fam.has(key)) return; fam.add(key); spokes.push({ source: h, target: p, kind: "genre", spoke: true, family: true }); }));
+  /* Albums sit under the artist who made them: an album hub links to each artist hub that holds at least 80% of its songs. */
+  const artH = hubs.filter(h => h.kinds.includes("artist"));
+  hubs.forEach(h => { if (!h.kinds.includes("album") || h.kinds.includes("artist")) return; artH.forEach(a => { const m = new Set(a.members); if (a.members.length > h.members.length && h.members.filter(s => m.has(s)).length >= .8 * h.members.length) spokes.push({ source: h, target: a, kind: "artist", spoke: true, family: true }); }); });
+  /* A song whose genre is too rare to be a hub connects to the nearest hub up that genre's family tree (britpop -> rock). */
+  songs.forEach(s => genresOf(s).forEach(g => { if (hubG.has(g)) return; nearestHub(g).forEach(h => { if (!spokes.some(e => e.source === s && e.target === h)) spokes.push({ source: s, target: h, kind: "genre", spoke: true, via: g }); }); }));
+
+  /* A song in both a genre and its sub-genre only spokes to the sub-genre; the family line carries it the rest of the way. */
+  const parents = new Map(); spokes.forEach(e => { if (e.family) { if (!parents.has(e.source)) parents.set(e.source, new Set()); parents.get(e.source).add(e.target); } });
+  if (parents.size) {
+    const anc = h => { const out = new Set(), st = [h]; while (st.length) (parents.get(st.pop()) || []).forEach(p => { if (!out.has(p)) { out.add(p); st.push(p); } }); return out; };
+    const mine = new Map(); spokes.forEach(e => { if (!e.family && !e.pair && e.target.hub) { if (!mine.has(e.source)) mine.set(e.source, []); mine.get(e.source).push(e.target); } });
+    const skip = new Map(); mine.forEach((hs, s) => { const d = new Set(); hs.forEach(h => anc(h).forEach(a => d.add(a))); if (d.size) skip.set(s, d); });
+    spokes = spokes.filter(e => e.family || e.pair || !(skip.get(e.source) || { has: () => false }).has(e.target));
+  }
+  /* A genre hub with no songs of its own and only one sub-genre adds nothing: drop it and link its sub-genre to whatever was above it. */
+  for (let pass = 0; pass < 10; pass++) {
+    const gone = hubs.filter(h => h.kinds.length === 1 && h.kind === "genre" && !spokes.some(e => !e.family && e.target === h) && spokes.filter(e => e.family && e.target === h).length <= 1);
+    if (!gone.length) break;
+    for (const h of gone) {
+      const kids = spokes.filter(e => e.family && e.target === h).map(e => e.source), ups = spokes.filter(e => e.family && e.source === h).map(e => e.target);
+      spokes = spokes.filter(e => e.source !== h && e.target !== h);
+      kids.forEach(k => ups.forEach(u => { if (k !== u && !spokes.some(e => e.family && e.source === k && e.target === u)) spokes.push({ source: k, target: u, kind: "genre", spoke: true, family: true }); }));
+      h.folded = true;
+    }
+    hubs = hubs.filter(h => !h.folded);
+  }
+}
+const hubOn = h => h.kinds.some(k => view.lines[k] || W8(k) > 0);
+/* Untangle: local search. Each song or hub tries a few spots (near its neighbours' middle, and around where it is) and moves
+   to whichever crosses the fewest drawn lines. Repeats until time runs out. Lines inside one hub's fan never count as crossing each other. */
+function crossSegs() {
+  const S = [];
+  if (hubMode()) for (const e of spokes) if (view.lines[e.kind]) S.push([e.source, e.target]);
+  for (const e of edges) if ((e.kind === "own" || e.kind === "path" || (!hubMode() && !HUBKINDS.includes(e.kind) && e.kind !== "added")) && view.lines[e.kind]) S.push([e.source, e.target]);
+  return S;
+}
+const segX = (a, b, c, d) => { if (a === c || a === d || b === c || b === d) return false;
+  if (Math.max(a.x, b.x) < Math.min(c.x, d.x) || Math.max(c.x, d.x) < Math.min(a.x, b.x) || Math.max(a.y, b.y) < Math.min(c.y, d.y) || Math.max(c.y, d.y) < Math.min(a.y, b.y)) return false;
+  const o = (p, q, r) => Math.sign((q.y - p.y) * (r.x - q.x) - (q.x - p.x) * (r.y - q.y)); return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b); };
+function countCross(S) { let n = 0; for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) if (segX(S[i][0], S[i][1], S[j][0], S[j][1])) n++; return n; }
+function untangle(ms = 5000) {
+  const S = crossSegs(); if (!S.length) { toast("No drawn lines to untangle"); return; }
+  const nodes = hubMode() ? songs.concat(hubs) : songs, inc = new Map(); S.forEach((sg, k) => sg.forEach(v => { if (!inc.has(v)) inc.set(v, []); inc.get(v).push(k); }));
+  before = nodes.map(v => [v.x, v.y]); beforeNodes = nodes; const start = countCross(S), end = performance.now() + ms, rnd = d3.randomLcg(.77);
+  const local = v => { let n = 0; for (const k of inc.get(v)) { const [a, b] = S[k]; for (let j = 0; j < S.length; j++) { if (j === k) continue; const [c, d] = S[j]; if ((c === v || d === v) && j < k) continue; if (segX(a, b, c, d)) n++; } } return n; };
+  const movers = [...inc.keys()].filter(v => v.fx == null); let passes = 0, moved = 0;
+  while (performance.now() < end && passes < 6) { passes++; let changed = 0;
+    for (const v of d3.shuffle(movers.slice(), rnd)) { if (performance.now() > end) break;
+      const nb = inc.get(v).map(k => S[k][0] === v ? S[k][1] : S[k][0]), mx = d3.mean(nb, o => o.x), my = d3.mean(nb, o => o.y), ox = v.x, oy = v.y, step = 40 * SP();
+      let best = local(v), bx = ox, by = oy, bl = d3.sum(nb, o => Math.hypot(o.x - ox, o.y - oy));
+      const tries = [[mx, my], [(mx + ox) / 2, (my + oy) / 2]]; for (let t = 0; t < 6; t++) { const a = rnd() * 6.283, q = step * (1 + 2 * rnd()); tries.push([ox + Math.cos(a) * q, oy + Math.sin(a) * q]); }
+      for (const [tx, ty] of tries) { v.x = tx; v.y = ty; const c = local(v); if (c > best) continue; const len = d3.sum(nb, o => Math.hypot(o.x - tx, o.y - ty)); if (c < best || len < bl * .9) { best = c; bx = tx; by = ty; bl = len; } }
+      v.x = bx; v.y = by; if (bx !== ox || by !== oy) { changed++; moved++; } }
+    if (!changed) break; }
+  if (sim) { sim.stop(); const keep = ["link", "charge", "herd"].map(k => [k, sim.force(k)]); keep.forEach(([k]) => sim.force(k, null)); for (let i = 0; i < 60; i++) sim.tick(); keep.forEach(([k, f]) => sim.force(k, f)); sim.alpha(0); nodes.forEach(v => { v.vx = v.vy = 0; }); }
+  const after = countCross(S); survey(); draw(); savePos(); untangledAt = Date.now();
+  toast("Crossings: " + start + " \u2192 " + after + " (" + passes + " passes). Undo it under View.");
+  return [start, after, passes, moved];
+}
+let beforeNodes = null, untangledAt = 0;
+/* MDS-ify: lay out what's on screen right now (songs, and hubs in hubs mode) so straight-line distance matches the shortest
+   route between them through counted connections. Classical MDS, then stress refinement, then a nudge so dots don't overlap. */
+function mdsify() {
+  const nodes = hubMode() ? songs.concat(hubs) : songs, N = nodes.length; if (N < 3) return;
+  const ix = new Map(nodes.map((v, i) => [v, i])), nb = nodes.map(() => new Map());
+  const join = (a, b, L) => { const i = ix.get(a), j = ix.get(b); if (i == null || j == null || i === j) return; if (!(nb[i].get(j) <= L)) { nb[i].set(j, L); nb[j].set(i, L); } };
+  for (const e of hubMode() ? edges.filter(e => !HUBKINDS.includes(e.kind)) : edges) { const k = W8(e.kind); if (k > 0) join(e.source, e.target, Math.max(.35, Math.min(3, 1 / Math.sqrt((e.w || 1) * k)))); }
+  if (hubMode()) for (const e of spokes) { const k = W8(e.kind); if (k > 0) join(e.source, e.target, Math.max(.35, Math.min(3, (e.family ? 1.2 : .8) / Math.sqrt(k)))); }
+  const A = nb.map(m => [...m]), D = new Float64Array(N * N), dist = new Float64Array(N);
+  for (let src = 0; src < N; src++) { dist.fill(Infinity); dist[src] = 0; const q = [[0, src]];
+    while (q.length) { let mi = 0; if (q.length > 64) { q.sort((a, b) => b[0] - a[0]); mi = q.length - 1; } else for (let t = 1; t < q.length; t++) if (q[t][0] < q[mi][0]) mi = t;
+      const [d, u] = q[mi]; q[mi] = q[q.length - 1]; q.pop(); if (d > dist[u]) continue; for (const [v, L] of A[u]) if (d + L < dist[v]) { dist[v] = d + L; q.push([d + L, v]); } }
+    D.set(dist, src * N); }
+  const smp = []; for (let i = 0; i < D.length; i += 97) if (D[i] < Infinity && D[i] > 0) smp.push(D[i]); smp.sort((a, b) => a - b);
+  const far = (smp[Math.floor(smp.length * .9)] || 1) * 1.1; for (let i = 0; i < D.length; i++) if (!(D[i] <= far)) D[i] = far;
+  const G = Float64Array.from(D), B = D.map(x => x * x), rm = new Float64Array(N); let all = 0;
+  for (let i = 0; i < N; i++) { let t = 0; for (let j = 0; j < N; j++) t += B[i * N + j]; rm[i] = t / N; all += t; } all /= N * N;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) B[i * N + j] = -.5 * (B[i * N + j] - rm[i] - rm[j] + all);
+  const eig = skip => { let v = new Float64Array(N).map((_, i) => Math.sin(i * 1.7 + (skip ? 2 : 0)) + .1), lam = 0;
+    for (let it = 0; it < 100; it++) { const w = new Float64Array(N); for (let i = 0; i < N; i++) { let t = 0; const o = i * N; for (let j = 0; j < N; j++) t += B[o + j] * v[j]; w[i] = t; }
+      if (skip) { let dot = 0; for (let i = 0; i < N; i++) dot += w[i] * skip[i]; for (let i = 0; i < N; i++) w[i] -= dot * skip[i]; }
+      let n2 = 0; for (let i = 0; i < N; i++) n2 += w[i] * w[i]; lam = Math.sqrt(n2) || 1; for (let i = 0; i < N; i++) w[i] /= lam; v = w; } return [v, lam]; };
+  const [v1, l1] = eig(), [v2, l2] = eig(v1), P = nodes.map((_, i) => [v1[i] * Math.sqrt(l1), v2[i] * Math.sqrt(l2)]);
+  for (let it = 0; it < 40; it++) { const Q = new Array(N);
+    for (let i = 0; i < N; i++) { let x = 0, y = 0, ws = 0; const o = i * N, pi = P[i];
+      for (let j = 0; j < N; j++) { if (j === i) continue; const d = G[o + j]; if (!(d > 0)) continue; const w = 1 / (d * d), pj = P[j], dx = pi[0] - pj[0], dy = pi[1] - pj[1], cur = Math.hypot(dx, dy) || 1e-6; x += w * (pj[0] + d * dx / cur); y += w * (pj[1] + d * dy / cur); ws += w; }
+      Q[i] = ws ? [x / ws, y / ws] : pi; }
+    for (let i = 0; i < N; i++) P[i] = Q[i]; }
+  const nn = []; for (let i = 0; i < N; i += 3) { let b = Infinity; for (let j = 0; j < N; j++) if (j !== i) { const d = Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]); if (d > 1e-9 && d < b) b = d; } if (b < Infinity) nn.push(b); }
+  const k = 16 * SP() / (d3.median(nn) || 1), cx = d3.mean(nodes, v => v.x) || 0, cy = d3.mean(nodes, v => v.y) || 0;
+  before = nodes.map(v => [v.x, v.y]); beforeNodes = nodes; touched = false;
+  nodes.forEach((v, i) => { if (v.fx != null) return; v.x = cx + P[i][0] * k; v.y = cy + P[i][1] * k; v.vx = v.vy = 0; });
+  if (sim) { sim.stop(); const keep = ["link", "charge", "herd"].map(n => [n, sim.force(n)]); keep.forEach(([n]) => sim.force(n, null)); for (let i = 0; i < 40; i++) sim.tick(); keep.forEach(([n, f]) => sim.force(n, f)); sim.alpha(0); nodes.forEach(v => { v.vx = v.vy = 0; }); }
+  survey(); fit(); draw(); savePos(); toast("MDS-ified. Undo it under View; drag anything to let springs take over again.");
+}
+const hubR = h => 5 + Math.sqrt(h.members.length) * 2;
+function hubAt(x, y) { let best = null, bd = Infinity; for (const h of hubs) { if (!hubOn(h)) continue; const d = Math.hypot(T.applyX(h.x) - x, T.applyY(h.y) - y), r = Math.max(10, hubR(h) * Math.sqrt(T.k) + 4); if (d < r && d < bd) { bd = d; best = h; } } return best; }
+function openHub(h) {
+  sel = null; mark = null; openPathId = null; litHub = h; const names = { tag: "Tag", album: "Album", artist: "Artist", genre: "Genre" };
+  const hide = () => { prefs.hide = [...new Set([...prefs.hide, ...h.parts.map(p => p[0] + ":" + p[1])])]; savePrefs(); closeSheet(); build2(); toast("Hid " + h.name + ". Bring it back under View."); };
+  const ignore = () => { prefs.ignore = [...new Set([...prefs.ignore, ...h.parts.filter(p => p[0] === "genre").map(p => p[1])])]; savePrefs(); closeSheet(); build2(); toast("Ignoring the genre " + h.name + " everywhere. Undo under View."); };
+  sheet(el("h2", {}, h.name), el("p", { className: "dim" }, h.parts.map(p => names[p[0]] + ": " + p[1]).join(", ") + " \u00b7 " + h.members.length + " songs"),
+    el("div", { className: "wrap" }, el("button", { onclick: hide }, "Hide this hub"), h.kinds.includes("genre") ? el("button", { onclick: ignore }, h.parts.filter(p => p[0] === "genre").length > 1 ? "Ignore these genres everywhere" : "Ignore this genre everywhere") : null,
+      W < 800 ? null : h.fx != null ? el("button", { onclick: () => { letGo([h]); openHub(h); } }, "Unpin") : el("button", { onclick: () => { pinHere(h); openHub(h); } }, "Pin in place")),
+    ...h.parts.filter(p => p[0] === "genre").map(([, g]) => { const cur = parentRule(g), all = [...new Set(songs.flatMap(allGenresOf))].filter(x => x !== g).sort(),
+      inp = el("input", { type: "text", id: "par-" + g.replace(/\W/g, "_"), value: cur || "", placeholder: cur === "" ? "(no parent)" : "automatic", maxLength: 60 }), dl = el("datalist", { id: "par-list" }, all.map(x => el("option", { value: x })));
+      inp.setAttribute("list", "par-list"); inp.setAttribute("aria-label", "Parent genre of " + g);
+      const set = v => { if (v === null) delete prefs.parentOf[g]; else prefs.parentOf[g] = v; savePrefs(); build2(); const n = hubs.find(x => x.id === h.id); if (n) openHub(n); else closeSheet(); };
+      return el("div", { className: "group" }, el("h3", {}, "Parent genre of " + g + (BUILTIN_PARENT[g] && !(g in prefs.parentOf) ? " (built-in rule)" : g in prefs.parentOf ? " (your rule)" : " (automatic)")),
+        el("div", { className: "wrap" }, inp, dl, el("button", { onclick: () => set(inp.value.trim().toLowerCase()) }, "Set"), el("button", { onclick: () => set("") }, "No parent"), g in prefs.parentOf ? el("button", { onclick: () => set(null) }, "Back to automatic") : null)); }),
+    ...artistGenreRows(h.parts.filter(p => p[0] === "artist").map(p => p[1]), () => { const n = hubs.find(x => x.id === h.id); if (n) openHub(n); else closeSheet(); }),
+    el("div", { className: "results", style: "max-height:none" }, h.members.map(o => el("button", { className: "row", onclick: () => openSong(o) }, el("span", {}, o.t, el("i", {}, "  " + o.a))))));
+  draw();
+}
+function startSim() {
+  if (sim) sim.stop();
+  if (view.layout === "best" || view.layout === "mds") bestFit();
+  const cold = songs.filter(s => s.x == null).length > songs.length * .1;
+  const spiral = cold && view.layout === "timeline";
+  if (spiral) { const gap = 20 * SP(), mid = (timeline.length - 1) / 2; timeline.forEach((s, i) => { if (s.fx != null) return; s.x = (i - mid) * gap; s.y = Math.sin(i * 12.9898) * 3; s.vx = s.vy = 0; }); }
+  if (cold && !spiral && !groups.length) songs.forEach((s, i) => { if (s.fx == null) { const a = i * 2.39996, q = 14 * Math.sqrt(i + .5) * SP(); s.x = Math.cos(a) * q; s.y = Math.sin(a) * q; } });
+  if (cold && !spiral) {
+    arrange();
+    groups.forEach(g => shape(g, g.songs, pullFor(g)));
+  }
+  if (!cold) { wants(); groups.forEach(g => { const l = g.songs.filter(s => s.x != null); g.x = d3.mean(l, s => s.x); g.y = d3.mean(l, s => s.y); }); }
+  songs.forEach((s, i) => { if (s.x == null && s.group) { const o = s.group.songs.find(q => q.x != null), a = i * 2.39996; s.x = (o ? o.x : 0) + Math.cos(a) * 11 * SP(); s.y = (o ? o.y : 0) + Math.sin(a) * 11 * SP(); } });
+  scatter(songs.filter(s => s.x == null));
+  songs.forEach(s => { const q = W >= 800 && pins[s.id]; s.fx = q ? q[0] : null; s.fy = q ? q[1] : null; if (q) { s.x = q[0]; s.y = q[1]; } });
+  if (hubMode()) hubs.forEach(h => { if (h.x == null || !isFinite(h.x)) { h.x = d3.mean(h.members, s => s.x); h.y = d3.mean(h.members, s => s.y); } const q = W >= 800 && pins[h.id]; h.fx = q ? q[0] : null; h.fy = q ? q[1] : null; if (q) { h.x = q[0]; h.y = q[1]; } });
+  const use = (hubMode() ? [...edges.filter(e => !HUBKINDS.includes(e.kind)), ...spokes] : edges).filter(e => W8(e.kind) > 0).map(e => ({ source: e.source, target: e.target, kind: e.kind, m: W8(e.kind), spoke: !!e.spoke }));
+  const springs = new Map(); use.forEach(e => { springs.set(e.source, (springs.get(e.source) || 0) + 1); springs.set(e.target, (springs.get(e.target) || 0) + 1); });
+  const herd = alpha => {
+    if (held) for (const e of hubMode() ? [...spokes.filter(x => x.source === held || x.target === held), ...(adj.get(held.id) || []).filter(x => !HUBKINDS.includes(x.kind))] : adj.get(held.id) || []) { const o = e.source === held ? e.target : e.source; if (!view.pull[e.kind] || o.fx != null) continue; const dx = held.x - o.x, dy = held.y - o.y, d = Math.hypot(dx, dy) || 1; if (d > 26) { const f = (d - 26) / d * alpha * (e.kind === "own" ? .5 : e.source.group === e.target.group ? .3 : .12); o.vx += dx * f; o.vy += dy * f; } }
+    for (const g of groups) { center(g); g.dx = g.dy = 0; g.rr = sizeOf(g) - 2; }
+    for (const s of homing) { const g = s.group; if (!g || s.fx != null || s === held) { homing.delete(s); continue; } const dx = g.x - s.x, dy = g.y - s.y, d = Math.hypot(dx, dy); if (d < g.rr * .85) homing.delete(s); else { const f = Math.max(.07, 4 / d); s.vx += dx * f; s.vy += dy * f; } }
+    for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) { const a = groups[i], b = groups[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, gap = a.rr + b.rr + (a.kin.has(b) ? -9 : SEA * .8) - d; if (gap > 0) { const f = gap / d * alpha * .25, ta = b.songs.length / (a.songs.length + b.songs.length); a.dx -= dx * f * ta; a.dy -= dy * f * ta; b.dx += dx * f * (1 - ta); b.dy += dy * f * (1 - ta); } }
+    for (const g of groups) for (const [o, w] of g.want) { const dx = o.x - g.x, dy = o.y - g.y, d = Math.hypot(dx, dy) || 1, gap = d - g.rr - o.rr + 8; if (gap > 0) { const f = gap / d * alpha * .16 * (.3 + w), m = o.songs.length / (g.songs.length + o.songs.length); g.dx += dx * f * m; g.dy += dy * f * m; o.dx -= dx * f * (1 - m); o.dy -= dy * f * (1 - m); } }
+    for (const s of songs) if (!s.group && s.fx == null) for (const g of groups) { const dx = s.x - g.x, dy = s.y - g.y, m = g.rr + 20, d2 = dx * dx + dy * dy; if (d2 < m * m) { const d = Math.sqrt(d2) || 1, f = (m - d) / d * .12; s.vx += dx * f; s.vy += dy * f; } }
+    for (const g of groups) for (const s of g.songs) { s.vx += g.dx + (g.x - s.x) * alpha * .09 * view.tight; s.vy += g.dy + (g.y - s.y) * alpha * .09 * view.tight; }
+  };
+  sim = d3.forceSimulation(hubMode() ? songs.concat(hubs) : songs).alpha(cold ? .7 : .2).alphaMin(.015).alphaDecay(.022).force("link", d3.forceLink(use).distance(22 * SP()).strength(e => Math.min(1 / Math.min(springs.get(e.source), springs.get(e.target)), view.tight * e.m * (e.spoke ? .15 : e.kind === "own" ? .25 : e.source.group !== e.target.group ? .0015 : e.source.group ? .08 : groups.length ? .2 : .05)))).force("charge", d3.forceManyBody().strength(s => (s.hub ? -60 - 12 * s.members.length : s.group ? -14 : groups.length ? -3 : -45) * SP()).distanceMax((groups.length ? 90 : 400) * SP()).theta(1)).force("hit", d3.forceCollide(s => (s.hub ? hubR(s) + 6 : s.group ? 9.5 : 12) * SP())).force("herd", herd).force("x", null).force("y", null);
+  if (view.layout === "best") { sim.force("link", null).force("charge", null).force("herd", null).alpha(cold ? .5 : .3); }
+  if (view.layout === "mds") { sim.force("link", null).force("charge", null).force("herd", null).force("hit", null).alpha(0); }
+  let n = 0; const done = () => { survey(); if (finishThen) { const f = finishThen; finishThen = null; setTimeout(f, 0); } if (!touched) fit(); draw(); savePos(); };
+  finish = done; survey();
+  if (calm) { sim.stop(); while (sim.alpha() > .015) sim.tick(); done(); }
+  else { sim.alphaTarget(warmth()).on("tick", () => { if (n++ % 4 === 0) { survey(); if (!touched) fit(); draw(); } if (view.live && n % 600 === 0) savePos(); }).on("end", done); }
+  if (V3.on) start3(false);
+}
+function box(x0, x1, y0, y1, max) {
+  const side = W >= 800 && !$("sheet").hidden ? 360 : 0, low = W < 800 && !$("sheet").hidden ? H * .46 : 80, hi = 62, w = W - side - 28, h = H - low - hi;
+  const k = Math.min(max, w / (x1 - x0), h / (y1 - y0));
+  return d3.zoomIdentity.translate((W - side) / 2 - k * (x0 + x1) / 2, hi + h / 2 - k * (y0 + y1) / 2).scale(k);
+}
+function fit() {
+  if (V3.on || !songs.length || !W) return;
+  const all = hubMode() ? songs.concat(hubs) : songs, X = d3.extent(all, s => s.x), Y = d3.extent(all, s => s.y), b = [X[0] - 22, X[1] + 22, Y[0] - 22, Y[1] + 22];
+  T = box(...b, 2); canvas.__zoom = T;
+}
+function glide(t) { if (V3.on) return; touched = true; d3.select(canvas).transition().duration(calm ? 0 : 450).call(zoom.transform, t); }
+/* Everything a song connects to, once each: your links first, then tags, every song by the same artists, genre, mood. */
+function kinOf(s) {
+  if (s.hub) return spokes.filter(e => e.target === s && !e.family).map(e => ({ s: e.source, kind: e.kind || s.kind }));
+  const viaHubs = hubMode() ? new Map() : null;
+  if (viaHubs) spokes.forEach(e => { if (e.family) return; if (e.pair && (e.source === s || e.target === s)) { const o = e.source === s ? e.target : e.source; if (!viaHubs.has(o.id)) viaHubs.set(o.id, { s: o, kind: e.kind }); } });
+  if (viaHubs) { const mine = new Set(spokes.filter(e => e.source === s && !e.family && e.target.hub).map(e => e.target)); spokes.forEach(e => { if (!e.family && mine.has(e.target) && e.source !== s && !viaHubs.has(e.source.id)) viaHubs.set(e.source.id, { s: e.source, kind: e.kind }); }); }
+  const out = new Map(), add = (o, kind, e) => { if (o !== s && !out.has(o.id)) out.set(o.id, { s: o, kind, note: e && e.note }); };
+  for (const kind of KINDS.filter(k => shows(k) && !(viaHubs && HUBKINDS.includes(k)))) { if (kind === "added" && s.at != null) [timeline[s.at - 1], timeline[s.at + 1]].forEach(o => o && add(o, kind)); if (kind === "path") paths.forEach(P => { const i = P.ids.indexOf(s.id); if (i < 0) return; const n = P.ids.length, prev = byId.get(P.ids[(i - 1 + n) % n]), next = byId.get(P.ids[(i + 1) % n]); if (next && (P.loop || i < n - 1)) add(next, kind); if (prev && (P.loop || i > 0)) add(prev, kind); }); if (kind === "tag") tagsOf(s).forEach(t => (tagged.get(t) || []).forEach(o => add(o, kind))); if (kind === "album") (s.album || []).forEach(o => add(o, kind)); if (kind === "artist") s.artists.forEach(a => (roster.get(a) || []).forEach(o => add(o, kind))); (adj.get(s.id) || []).forEach(e => { if (e.kind === kind) add(e.source === s ? e.target : e.source, kind, e); }); }
+  if (viaHubs) viaHubs.forEach((v, id) => { if (id !== s.id && !out.has(id)) out.set(id, v); });
+  return [...out.values()];
+}
+function draw() { if (!queued) { queued = true; requestAnimationFrame(paint); } }
+const lineStyle = { genre: [COL.genre, .22, .7], mood: [COL.mood, .22, .7], own: [COL.own, .95, 2.4], path: [COL.path, .85, 2.2], artist: [COL.artist, .3, .7], tag: [COL.tag, .4, .9], album: [COL.album, .4, .8], added: [COL.added, .3, .6] };
+function paint() {
+  if (V3.on) { paint3(); return; }
+  queued = false;
+  /* Only connections whose lines are showing light up; ones that just count toward the layout stay dark. */
+  const lineOn = k => k === "own" || view.lines[k];
+  const dpr = Math.min(2, devicePixelRatio || 1), focus = held || sel || hover, near = new Set(), kin = focus ? kinOf(focus).filter(k => lineOn(k.kind)) : [];
+  if (focus) { near.add(focus.id); kin.forEach(k => near.add(k.s.id)); }
+  const OPL = !focus && openPathId ? new Set((paths.find(p => p.id === openPathId) || { ids: [] }).ids) : !focus && litHub ? new Set(kinOf(litHub).filter(k => lineOn(k.kind)).map(k => k.s.id)) : null;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  ctx.font = "12px Inter, system-ui, sans-serif"; ctx.textAlign = "center";
+  const X = s => T.applyX(s.x), Y = s => T.applyY(s.y);
+  const boxes = [];
+  ctx.save(); ctx.translate(T.x, T.y); ctx.scale(T.k, T.k); ctx.lineCap = "round";
+  for (const l of land) { ctx.fillStyle = l.g.col; ctx.globalAlpha = focus || OPL ? .08 : .17; ctx.fill(l.fill); ctx.strokeStyle = l.g.col; ctx.globalAlpha = focus ? .3 : .65; ctx.lineWidth = 1.2 / T.k; ctx.stroke(l.coast); }
+  if (borders) { ctx.globalAlpha = 1; ctx.strokeStyle = COL.bg; ctx.lineWidth = 3 / T.k; ctx.stroke(borders); }
+  ctx.restore(); ctx.globalAlpha = 1;
+  const arrow = (x1, y1, x2, y2, size) => { const mx = x1 + (x2 - x1) * .55, my = y1 + (y2 - y1) * .55, a = Math.atan2(y2 - y1, x2 - x1); ctx.moveTo(mx + Math.cos(a) * size, my + Math.sin(a) * size); ctx.lineTo(mx + Math.cos(a + 2.5) * size, my + Math.sin(a + 2.5) * size); ctx.lineTo(mx + Math.cos(a - 2.5) * size, my + Math.sin(a - 2.5) * size); ctx.closePath(); };
+  const drawPaths = () => { if (!view.lines.path && !openPathId) return; for (const P of paths) {
+    const es = edges.filter(e => e.path === P); if (!es.length) continue; const on = openPathId === P.id || (focus && es.some(e => e.source === focus || e.target === focus)), dim = (focus || openPathId) && !on;
+    if (!view.lines.path && !on) continue; const c = pathCol(P); ctx.strokeStyle = c; ctx.fillStyle = c; ctx.globalAlpha = dim ? .12 : on ? 1 : .8; ctx.lineWidth = on ? 3 : 2.2; ctx.beginPath(); for (const e of es) { ctx.moveTo(X(e.source), Y(e.source)); ctx.lineTo(X(e.target), Y(e.target)); } ctx.stroke();
+    ctx.beginPath(); for (const e of es) arrow(X(e.source), Y(e.source), X(e.target), Y(e.target), on ? 8 : 6); ctx.fill(); } ctx.globalAlpha = 1; };
+  /* A hovered song's hubs: their spokes out to the other songs light up too (softer), so you can see the path through the hub. */
+  const viaH = hubMode() && focus && !focus.hub ? new Set(spokes.filter(e => e.source === focus && e.target.hub && !e.family && lineOn(e.kind)).map(e => e.target)) : null;
+  if (hubMode()) for (const kind of HUBKINDS) { if (!view.lines[kind]) continue; const [c, a, w] = lineStyle[kind]; ctx.strokeStyle = c;
+    ctx.globalAlpha = focus || OPL ? .05 : Math.min(.5, a * 1.4); ctx.lineWidth = w; ctx.beginPath(); for (const e of spokes) if (e.kind === kind && !e.family) { ctx.moveTo(X(e.source), Y(e.source)); ctx.lineTo(X(e.target), Y(e.target)); } ctx.stroke();
+    { ctx.globalAlpha = focus || OPL ? .15 : .75; ctx.lineWidth = 2.2; ctx.setLineDash([6, 4]); ctx.beginPath(); for (const e of spokes) if (e.family && e.kind === kind) { ctx.moveTo(X(e.source), Y(e.source)); ctx.lineTo(X(e.target), Y(e.target)); } ctx.stroke(); ctx.setLineDash([]); }
+    const lit = spokes.filter(e => e.kind === kind && (e.source === focus || e.target === focus || (litHub && (e.target === litHub || (e.family && e.source === litHub))))); const thru = viaH ? spokes.filter(e => e.kind === kind && !e.family && viaH.has(e.target) && e.source !== focus) : []; if (thru.length) { ctx.globalAlpha = .5; ctx.lineWidth = 1.1; ctx.beginPath(); for (const e of thru) { ctx.moveTo(X(e.source), Y(e.source)); ctx.lineTo(X(e.target), Y(e.target)); } ctx.stroke(); }
+    if (lit.length) { ctx.globalAlpha = .95; ctx.lineWidth = 1.8; ctx.beginPath(); for (const e of lit) { ctx.moveTo(X(e.source), Y(e.source)); ctx.lineTo(X(e.target), Y(e.target)); } ctx.stroke(); } }
+  for (const kind of ["added", "genre", "mood", "artist", "album", "tag", "own"]) {
+    if (hubMode() && HUBKINDS.includes(kind)) continue;
+    const [c, a, w] = lineStyle[kind]; ctx.strokeStyle = c;
+    if (view.lines[kind]) { ctx.globalAlpha = focus || OPL ? (kind === "own" ? .3 : .04) : a; ctx.lineWidth = w; ctx.beginPath(); for (const e of edges) if (e.kind === kind) { ctx.moveTo(X(e.source), Y(e.source)); ctx.lineTo(X(e.target), Y(e.target)); } ctx.stroke(); }
+    const mine = kin.filter(k => k.kind === kind && kind !== "path"); if (!mine.length) continue;
+    ctx.globalAlpha = .95; ctx.lineWidth = kind === "own" ? 3 : 1.8; ctx.beginPath(); for (const k of mine) { ctx.moveTo(X(focus), Y(focus)); ctx.lineTo(X(k.s), Y(k.s)); } ctx.stroke();
+  }
+  drawPaths(); ctx.globalAlpha = 1;
+  const rr = Math.max(1.6, Math.min(8, 3.4 * Math.sqrt(T.k))), vis = [];
+  for (const s of songs) {
+    const x = X(s), y = Y(s); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+    const on = matches ? matches.has(s.id) : focus ? near.has(s.id) : OPL ? OPL.has(s.id) : true;
+    ctx.globalAlpha = on ? 1 : .22; ctx.fillStyle = s.col; ctx.beginPath(); ctx.arc(x, y, rr + Math.min(4, s.deg) + (focus && near.has(s.id) ? 1.5 : 0) + (s === sel ? 2 : 0), 0, 7); ctx.fill();
+    if (s.fx != null && !s.deg) { ctx.strokeStyle = COL.fg; ctx.lineWidth = 1; ctx.stroke(); }
+    if (s.deg || s === mark || s === from) { const m = s === mark || s === from; ctx.strokeStyle = m ? COL.fg : COL.own; ctx.lineWidth = m ? 3 : 1.5; ctx.stroke(); }
+    if (on) vis.push(s);
+  }
+  ctx.globalAlpha = 1;
+  if (rubber && from) { ctx.strokeStyle = COL.own; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.moveTo(X(from), Y(from)); ctx.lineTo(rubber[0], rubber[1]); ctx.stroke(); ctx.setLineDash([]); }
+  const order = OPL ? vis.filter(s => OPL.has(s.id)) : vis.filter(s => s === focus).concat(vis.filter(s => s !== focus && (near.has(s.id) || s === from || s === mark))).concat(!focus && T.k > 1.5 || !focus && vis.length < 30 ? vis.filter(s => !near.has(s.id) && s !== from && s !== mark).sort((a, b) => b.deg - a.deg) : []);
+  ctx.lineJoin = "round";
+  const put = (t, x, y, c) => { const w = ctx.measureText(t).width / 2 + 3; if (boxes.some(b => Math.abs(b[0] - x) < b[2] + w && Math.abs(b[1] - y) < (b[3] || 8) + 7)) return; boxes.push([x, y, w]); ctx.strokeStyle = COL.bg; ctx.lineWidth = 4; ctx.strokeText(t, x, y); ctx.fillStyle = c; ctx.fillText(t, x, y); };
+  const nameSongs = () => {
+  ctx.font = "12px Inter, system-ui, sans-serif";
+  for (const s of order.slice(0, 160)) put(s.t.length > 28 ? s.t.slice(0, 27) + "…" : s.t, X(s), Y(s) + rr + 14, COL.fg);
+  };
+  if (hubMode()) { const famOf = h => spokes.filter(e => e.family && (e.source === h || e.target === h)).map(e => e.source === h ? e.target : e.source), mineH = focus ? (focus.hub ? new Set([focus, ...famOf(focus)]) : new Set(spokes.filter(e => e.source === focus && e.target.hub && lineOn(e.kind)).map(e => e.target))) : litHub ? new Set([litHub, ...famOf(litHub)]) : null;
+    ctx.font = "600 12px Inter, system-ui, sans-serif";
+    for (const h of hubs) { if (!hubOn(h)) continue; const x = X(h), y = Y(h), r = Math.max(3, hubR(h) * Math.sqrt(T.k)), on = mineH ? mineH.has(h) : !OPL;
+      ctx.globalAlpha = on ? 1 : .25; ctx.fillStyle = hubCol(h); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); const typed = !(h.kinds.length === 1 && h.kind === "genre"); ctx.strokeStyle = typed ? COL[h.kind] : COL.bg; ctx.lineWidth = typed ? 2.5 : 2; ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    const ranked = hubs.filter(h => hubOn(h) && (mineH ? mineH.has(h) : true)).sort((a, b) => b.members.length - a.members.length);
+    for (const h of ranked) put(h.label.length > 28 ? h.label.slice(0, 26) + "\u2026" : h.label, X(h), Y(h) - Math.max(3, hubR(h) * Math.sqrt(T.k)) - 6, hubCol(h));
+    ctx.font = "12px Inter, system-ui, sans-serif"; }
+  if (focus) nameSongs();
+  for (const g of groups) {
+    const x = T.applyX(g.x), y = T.applyY(g.y); if (T.k > 2.4 || focus && T.k < 1.1 && W < 800 || x < -80 || x > W + 80 || y < 50 || y > H) continue;
+    ctx.font = "600 12px Inter, system-ui, sans-serif";
+    let lines, wide, hh, ok = false;
+    for (const name of T.k < 1.1 && W < 800 ? [g.brief, g.name] : [g.name, g.brief]) {
+      lines = [""]; for (const w of name.split(" ")) { const t = (lines[lines.length - 1] + " " + w).trim(); if (lines[lines.length - 1] && ctx.measureText(t).width > 92 && lines.length < 3) lines.push(w); else lines[lines.length - 1] = t; }
+      wide = d3.max(lines, t => ctx.measureText(short(t, 110)).width) / 2 + 3; hh = lines.length * 14 / 2;
+      if (!boxes.some(b => Math.abs(b[0] - x) < b[2] + wide && Math.abs(b[1] - y) < (b[3] || 8) + hh)) { ok = true; break; }
+    }
+    if (!ok) continue;
+    boxes.push([x, y, wide, hh]); ctx.globalAlpha = focus ? .45 : 1;
+    lines.forEach((t, i) => { t = short(t, 110); const ty = y + 4 + (i - (lines.length - 1) / 2) * 14; ctx.strokeStyle = COL.bg; ctx.lineWidth = 4; ctx.strokeText(t, x, ty); ctx.fillStyle = g.col; ctx.fillText(t, x, ty); });
+  }
+  ctx.globalAlpha = 1; if (!focus) nameSongs();
+  ctx.font = "12px Inter, system-ui, sans-serif";
+  const OP = paths.find(p => p.id === openPathId);
+  if (OP) { ctx.font = "600 11px Inter, system-ui, sans-serif"; OP.ids.forEach((id, i) => { const s = byId.get(id); if (!s) return; const x = X(s) + rr + 7, y = Y(s) - rr - 5; ctx.fillStyle = pathCol(OP); ctx.beginPath(); ctx.arc(x, y, 8, 0, 7); ctx.fill(); ctx.fillStyle = COL.bg; ctx.fillText(String(i + 1), x, y + 4); }); ctx.font = "12px Inter, system-ui, sans-serif"; }
+  if (view.lines.own) for (const e of edges) if (e.kind === "own" && e.note && (e.source === focus || e.target === focus || T.k > 1.6)) put(e.note.slice(0, 34), (X(e.source) + X(e.target)) / 2, (Y(e.source) + Y(e.target)) / 2, COL.own);
+}
+function short(t, w) { if (ctx.measureText(t).width <= w) return t; while (t.length > 2 && ctx.measureText(t + "\u2026").width > w) t = t.slice(0, -1); return t.trimEnd() + "\u2026"; }
+function size() { W = innerWidth; H = innerHeight; const dpr = Math.min(2, devicePixelRatio || 1); canvas.width = W * dpr; canvas.height = H * dpr; if (!touched && songs.length && songs[0].x != null) fit(); draw(); }
+addEventListener("resize", size);
+
+/* ---------- touch and mouse ---------- */
+function at(x, y, r, ok) { let best = null, bd = r * r; for (const s of songs) { if (ok && !ok(s)) continue; const d = (T.applyX(s.x) - x) ** 2 + (T.applyY(s.y) - y) ** 2; if (d < bd) { bd = d; best = s; } } return best; }
+const reach = ev => ev && (ev.touches || ev.pointerType === "touch") ? 20 : 12;
+const zoom = d3.zoom().filter(ev => (!ev.ctrlKey || ev.type === "wheel") && !ev.button).scaleExtent([.05, 10]).on("zoom", ev => { if (V3.on) { zoom3(ev); return; } if (ev.sourceEvent) touched = true; T = ev.transform; draw(); });
+const grabR = () => Math.max(1.6, Math.min(8, 3.4 * Math.sqrt(T.k))) + 1.5;
+const drag = d3.drag().container(canvas).clickDistance(5).subject(ev => { if (V3.on) { if (connect) return null; const v = (hubMode() ? pick3(ev.x, ev.y, 0, true) : null) || pick3(ev.x, ev.y, reach(ev.sourceEvent) + 2, false); return v ? { x: ev.x, y: ev.y, s: v } : null; } if (!connect && (ev.sourceEvent.type !== "mousedown" || W < 800)) return null; const s = (hubMode() && !connect ? hubAt(ev.x, ev.y) : null) || at(ev.x, ev.y, connect ? reach(ev.sourceEvent) : grabR()); return s ? { x: ev.x, y: ev.y, s } : null; })
+  .on("start", ev => { const g = ev.subject; g.x0 = ev.x; g.y0 = ev.y; g.moved = false; g.move = !connect; })
+  .on("drag", ev => { const g = ev.subject; if (!g.moved && Math.hypot(ev.x - g.x0, ev.y - g.y0) < 5) return; if (V3.on) { drag3(g, ev); return; }
+    if (g.move) { const s = g.s; if (!g.moved) { g.moved = true; touched = true; hover = held = s; canvas.style.cursor = "grabbing"; if (!calm) sim.alphaTarget(.1).restart(); } s.fx = s.x = T.invertX(ev.x); s.fy = s.y = T.invertY(ev.y); if (calm) survey(); draw(); return; }
+    g.moved = true; touched = true; from = g.s; rubber = [ev.x, ev.y]; draw(); })
+  .on("end", ev => { const g = ev.subject; if (!g.moved) return; if (V3.on) { drop3(g); return; } if (g.move) { const s = g.s; canvas.style.cursor = ""; hover = held = null; sim.alphaTarget(warmth()); if (view.pin || pins[s.id]) pinHere(s); else s.fx = s.fy = null; goHome(s); settle(.12); return; } const t = at(ev.x, ev.y, 24); rubber = null; if (t && t !== from) link(from, t); else from = null; draw(); });
+d3.select(canvas).call(drag).call(zoom).on("dblclick.zoom", null)
+  .on("click", ev => {
+    if (V3.on) { click3(ev); return; }
+    const x = ev.clientX, y = ev.clientY; $("results").hidden = true; if (matches && !$("find").value.trim()) { matches = null; draw(); }
+    if (hubMode() && !connect) { const hb = hubAt(x, y); if (hb) { openHub(hb); return; } }
+    if (sel && !connect) { const lit = new Set([sel.id, ...kinOf(sel).map(k => k.s.id)]), o = at(x, y, reach(ev), q => lit.has(q.id)) || at(x, y, W >= 800 && T.k <= 1.2 ? grabR() : reach(ev)); if (o && (o !== sel || T.k > 1.2 || lit.has(o.id))) { if (o !== sel) openSong(o); } else closeSheet(); return; }
+    const near = T.k > 1.2 || connect ? at(x, y, reach(ev)) : W >= 800 && ev.pointerType === "mouse" ? at(x, y, grabR()) : null;
+    if (near) { tap(near); return; }
+    const wx = T.invertX(x), wy = T.invertY(y), g = (d3.least(songs.filter(s => s.group && Math.hypot(s.x - wx, s.y - wy) < RAD + 6), s => Math.hypot(s.x - wx, s.y - wy)) || {}).group;
+    if (g && !connect) { openGroup(g); return; }
+    if (!connect || !g) { from = null; if (!$("sheet").hidden) closeSheet(); } else if (g) glide(box(g.box[0] - 20, g.box[1] + 20, g.box[2] - 20, g.box[3] + 20, 4));
+    draw();
+  })
+  .on("mousemove", ev => { if (V3.on) { move3(ev); return; } const h = (hubMode() && !connect ? hubAt(ev.clientX, ev.clientY) : null) || at(ev.clientX, ev.clientY, T.k > 1.2 && connect ? 12 : grabR()); canvas.style.cursor = h ? connect ? "pointer" : "grab" : ""; if (h !== hover) { hover = h; draw(); } });
+function tap(s) {
+  if (connect) { if (!from) { from = s; toast("Now tap the song it connects to"); } else if (from !== s) link(from, s); else from = null; draw(); }
+  else openSong(s);
+}
+/* ---------- 3D ---------- */
+/* The same songs, hubs and connections, laid out in three dimensions by their own springs and drawn with perspective.
+   Drag to turn it, pinch or scroll to zoom, tap a song or hub to open it. Far things fade. Positions are kept on this device (pos3d1). */
+const POS3 = "pos3d2";
+const V3 = { target: 0, on: false, nodes: [], P: null, links: null, alpha: 0, R: [1, 0, 0, 0, 1, 0, 0, 0, 1], c: [0, 0, 0], zoom: 1, rad: 300, S: 1, touched: false, prev: null, spin: false, anim: null, raf: 0, last: 0, zr: [0, 1], turns: 0 };
+let pos3 = {};
+try { pos3 = JSON.parse(localStorage.getItem(POS3) || "{}"); } catch (e) {}
+function save3(keep) {
+  const P = V3.P; if (!P) return;
+  V3.nodes.forEach((v, i) => { pos3[v.id] = [Math.round(P.x[i]), Math.round(P.y[i]), Math.round(P.z[i])]; });
+  if (keep && !blank) try { localStorage.setItem(POS3, JSON.stringify(pos3)); } catch (e) {}
+}
+function start3(fresh) {
+  if (!songs.length) return;
+  if (sim) sim.stop();
+  if (fresh) pos3 = {}; else save3(false);
+  const N = hubMode() ? songs.concat(hubs) : songs, n = N.length, F = () => new Float64Array(n);
+  const P = { x: F(), y: F(), z: F(), vx: F(), vy: F(), vz: F(), q: F(), r: F(), fx: F().fill(NaN), fy: F().fill(NaN), fz: F().fill(NaN) }, ix = new Map(N.map((v, i) => [v, i])), rnd = d3.randomLcg(.4242);
+  const cx = d3.mean(songs, s => s.x) || 0, cy = d3.mean(songs, s => s.y) || 0, spread = d3.deviation(songs, s => s.x) || 100, ball = 26 * Math.cbrt(n) * SP();
+  let missing = 0;
+  N.forEach((v, i) => {
+    const q = pos3[v.id];
+    if (q) { P.x[i] = q[0]; P.y[i] = q[1]; P.z[i] = q[2]; }
+    else if (fresh) { missing++; let a, b, c; do { a = rnd() * 2 - 1; b = rnd() * 2 - 1; c = rnd() * 2 - 1; } while (a * a + b * b + c * c > 1); P.x[i] = a * ball; P.y[i] = b * ball; P.z[i] = c * ball; }
+    else { missing++; P.x[i] = (v.x ?? cx) - cx; P.y[i] = (v.y ?? cy) - cy; P.z[i] = (rnd() - .5) * spread * 1.2; }
+    P.q[i] = (v.hub ? -60 - 12 * v.members.length : -45) * SP(); P.r[i] = (v.hub ? hubR(v) + 6 : 12) * SP(); v.i3 = i;
+  });
+  const use = (hubMode() ? [...edges.filter(e => !HUBKINDS.includes(e.kind)), ...spokes] : edges).filter(e => W8(e.kind) > 0 && e.source !== e.target && ix.has(e.source) && ix.has(e.target));
+  const cnt = F(); use.forEach(e => { cnt[ix.get(e.source)]++; cnt[ix.get(e.target)]++; });
+  const L = use.length, a = new Int32Array(L), b = new Int32Array(L), k = new Float64Array(L), bias = new Float64Array(L);
+  use.forEach((e, j) => { const s = ix.get(e.source), t = ix.get(e.target); a[j] = s; b[j] = t; bias[j] = cnt[s] / (cnt[s] + cnt[t]);
+    k[j] = Math.min(1 / Math.min(cnt[s], cnt[t]), view.tight * W8(e.kind) * (e.spoke ? .15 : e.kind === "own" ? .25 : .05)); });
+  V3.nodes = N; V3.P = P; V3.links = { a, b, k, bias, L, dist: 22 * SP() };
+  V3.target = warmth(); V3.alpha = fresh || missing > n * .1 ? 1 : Math.max(V3.alpha, missing ? .3 : .02, V3.target);
+  if (fresh || !V3.touched) fit3();
+  run3(); draw();
+}
+/* One step of the springs: links pull, every pair pushes apart (fading with distance), dots don't overlap. No pull to the middle: like the flat map, it sprawls instead of balling up. */
+function tick3() {
+  const { x, y, z, vx, vy, vz, q, r, fx, fy, fz } = V3.P, n = V3.nodes.length, K = V3.links, al = V3.alpha, far = (400 * SP()) ** 2;
+  for (let j = 0; j < K.L; j++) {
+    const s = K.a[j], t = K.b[j]; let dx = x[t] + vx[t] - x[s] - vx[s], dy = y[t] + vy[t] - y[s] - vy[s], dz = z[t] + vz[t] - z[s] - vz[s], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6;
+    l = (l - K.dist) / l * al * K.k[j]; dx *= l; dy *= l; dz *= l; const m = K.bias[j];
+    vx[t] -= dx * m; vy[t] -= dy * m; vz[t] -= dz * m; vx[s] += dx * (1 - m); vy[s] += dy * (1 - m); vz[s] += dz * (1 - m);
+  }
+  for (let i = 0; i < n; i++) {
+    const xi = x[i], yi = y[i], zi = z[i], qi = q[i], ri = r[i]; let ax = 0, ay = 0, az = 0;
+    for (let j = i + 1; j < n; j++) {
+      const dx = x[j] - xi, dy = y[j] - yi, dz = z[j] - zi; let d2 = dx * dx + dy * dy + dz * dz; if (d2 > far) continue; if (d2 < 1) d2 = 1;
+      const wi = q[j] * al / d2, wj = qi * al / d2; ax += dx * wi; ay += dy * wi; az += dz * wi; vx[j] -= dx * wj; vy[j] -= dy * wj; vz[j] -= dz * wj;
+      const rr = ri + r[j]; if (d2 < rr * rr) { const d = Math.sqrt(d2), f = (rr - d) / d * .3; ax -= dx * f; ay -= dy * f; az -= dz * f; vx[j] += dx * f; vy[j] += dy * f; vz[j] += dz * f; }
+    }
+    vx[i] += ax; vy[i] += ay; vz[i] += az;
+  }
+  for (let i = 0; i < n; i++) { if (fx[i] === fx[i]) { x[i] = fx[i]; y[i] = fy[i]; z[i] = fz[i]; vx[i] = vy[i] = vz[i] = 0; continue; } vx[i] *= .6; vy[i] *= .6; vz[i] *= .6; x[i] += vx[i]; y[i] += vy[i]; z[i] += vz[i]; }
+  V3.alpha += (V3.target - V3.alpha) * .0228;
+}
+const spinning = () => V3.spin && !calm && !sel && !hover && !litHub && !openPathId;
+function run3() { if (V3.on && !V3.raf) V3.raf = requestAnimationFrame(loop3); }
+function loop3(t) {
+  V3.raf = 0; if (!V3.on) return;
+  const dt = V3.last ? Math.min(100, t - V3.last) : 16; V3.last = t; let busy = false;
+  if (V3.alpha > .004 && V3.P) { const end = performance.now() + 12; do tick3(); while (V3.alpha > .004 && performance.now() < end); busy = true; if (V3.alpha <= .004 || (view.live && ++V3.turns % 600 === 0)) save3(true); if (!V3.touched) fit3(); }
+  if (V3.anim) { const A = V3.anim, e = Math.min(1, (performance.now() - A.t0) / 450), k = e < .5 ? 4 * e * e * e : 1 - (-2 * e + 2) ** 3 / 2; V3.c = A.c0.map((v, i) => v + (A.c1[i] - v) * k); V3.zoom = A.z0 + (A.z1 - A.z0) * k; if (e >= 1) V3.anim = null; busy = true; }
+  if (spinning()) { turn3(dt * .00011, 0); busy = true; }
+  if (busy && !(calm && V3.alpha > .004)) paint();
+  if (busy) run3(); else if (!V3.raf) V3.last = 0;
+}
+function mul3(A, B) { const C = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[i * 3 + j] = A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j]; return C; }
+function turn3(ax, ay) {
+  const cy = Math.cos(ax), sy = Math.sin(ax), cx = Math.cos(ay), sx = Math.sin(ay);
+  V3.R = mul3([cy, 0, sy, 0, 1, 0, -sy, 0, cy], mul3([1, 0, 0, 0, cx, -sx, 0, sx, cx], V3.R));
+  if (++V3.turns % 300 === 0) { const R = V3.R, r0 = R.slice(0, 3), n0 = Math.hypot(...r0), a = r0.map(v => v / n0), r1 = R.slice(3, 6), d = d3.sum(a, (v, i) => v * r1[i]), b0 = r1.map((v, i) => v - d * a[i]), n1 = Math.hypot(...b0), b = b0.map(v => v / n1);
+    V3.R = [...a, ...b, a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+}
+/* Where on screen the middle of the map is, leaving room for the panel. */
+function frame3() { const side = W >= 800 && !$("sheet").hidden ? 360 : 0, low = W < 800 && !$("sheet").hidden ? H * .46 : 80, hi = 62; return [(W - side) / 2, hi + (H - low - hi) / 2, Math.max(120, Math.min(W - side - 28, H - low - hi))]; }
+function project3() {
+  const P = V3.P, R = V3.R, [ox, oy, m] = frame3(), S = V3.zoom * m / 2 / V3.rad, Dc = V3.rad * 3.2, [cx, cy, cz] = V3.c; let z0 = Infinity, z1 = -Infinity;
+  V3.S = S;
+  V3.nodes.forEach((v, i) => {
+    const x = P.x[i] - cx, y = P.y[i] - cy, z = P.z[i] - cz, X = R[0] * x + R[1] * y + R[2] * z, Y = R[3] * x + R[4] * y + R[5] * z, Z = R[6] * x + R[7] * y + R[8] * z, f = Dc / Math.max(Dc * .2, Dc + Z);
+    v.sx = ox + X * f * S; v.sy = oy + Y * f * S; v.sf = f * S; v.sz = Z; if (Z < z0) z0 = Z; if (Z > z1) z1 = Z;
+  });
+  V3.zr = [z0, z1];
+}
+function fit3() {
+  const P = V3.P; if (!P) return; const idx = songs.map(s => s.i3).filter(i => i != null && V3.nodes[i]);
+  if (!idx.length) return;
+  const c = [d3.mean(idx, i => P.x[i]), d3.mean(idx, i => P.y[i]), d3.mean(idx, i => P.z[i])], d = idx.map(i => Math.hypot(P.x[i] - c[0], P.y[i] - c[1], P.z[i] - c[2])).sort((a, b) => a - b);
+  V3.c = c; V3.rad = Math.max(60, (d[Math.floor(d.length * .95)] || 60) * 1.12); V3.zoom = 1; V3.anim = null;
+}
+function aim3(c1, z1) { V3.touched = true; if (calm) { V3.c = c1; V3.zoom = z1; V3.anim = null; draw(); return; } V3.anim = { c0: V3.c.slice(), c1, z0: V3.zoom, z1, t0: performance.now() }; run3(); }
+const at3 = v => { const P = V3.P, i = v.i3; return P && i != null && V3.nodes[i] === v ? [P.x[i], P.y[i], P.z[i]] : null; };
+function focus3(v, zoom) { const p = at3(v); if (p) aim3(p, Math.max(V3.zoom, zoom || 0)); }
+function frameList3(list) {
+  const ps = list.map(at3).filter(Boolean); if (!ps.length) return;
+  const c = [0, 1, 2].map(k => d3.mean(ps, p => p[k])), r = d3.max(ps, p => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2])) || 0;
+  aim3(c, Math.max(.6, Math.min(4, V3.rad / (r * 1.25 + 30))));
+}
+function off3(s) { const side = W >= 800 ? 360 : 0, low = W < 800 ? H * .46 : 80; return s.sx == null || s.sx < 24 || s.sx > W - side - 24 || s.sy < 70 || s.sy > H - low - 24; }
+/* What's under a finger: hubs first (as on the flat map), then the closest song, nearer ones winning ties. */
+function pick3(x, y, r, wantHub) {
+  const [z0, z1] = V3.zr, depth = v => z1 > z0 ? (v.sz - z0) / (z1 - z0) : 0; let best = null, bd = Infinity;
+  for (const v of V3.nodes) {
+    if (v.sx == null || !!v.hub !== wantHub || (v.hub && !hubOn(v))) continue;
+    const lim = v.hub ? Math.max(10, Math.max(3, hubR(v) * Math.sqrt(v.sf)) + 4) : r, d = Math.hypot(v.sx - x, v.sy - y); if (d > lim) continue;
+    const score = d + depth(v) * lim * .6; if (score < bd) { bd = score; best = v; }
+  }
+  return best;
+}
+function zoom3(ev) {
+  const t = ev.transform, p = V3.prev || t, se = ev.sourceEvent; V3.prev = t; if (!se) return;
+  V3.touched = true; V3.anim = null;
+  /* Two fingers: pinch zooms and moving them together slides the map. */
+  const two = se.touches && se.touches.length > 1;
+  if (two) { const m = [(se.touches[0].clientX + se.touches[1].clientX) / 2, (se.touches[0].clientY + se.touches[1].clientY) / 2]; if (V3.mid) pan3(m[0] - V3.mid[0], m[1] - V3.mid[1]); V3.mid = m; } else V3.mid = null;
+  if (Math.abs(t.k - p.k) > 1e-9) V3.zoom = Math.max(.15, Math.min(60, V3.zoom * t.k / p.k));
+  else if (two) {}
+  else if (se.shiftKey) pan3(t.x - p.x, t.y - p.y);
+  else { if (V3.spin) setSpin(false); turn3(-(t.x - p.x) * .008, (t.y - p.y) * .008); }
+  draw();
+}
+/* Sliding the map: the point in the middle moves across the screen plane, so the map follows the mouse. */
+function pan3(dx, dy) { const S = V3.S || 1, R = V3.R, c = V3.c; V3.c = [c[0] - (R[0] * dx + R[3] * dy) / S, c[1] - (R[1] * dx + R[4] * dy) / S, c[2] - (R[2] * dx + R[5] * dy) / S]; V3.touched = true; V3.anim = null; draw(); }
+zoom.on("end.v3", () => { V3.mid = null; });
+/* Right-click drag pans in 3D (left drag turns it). */
+canvas.addEventListener("contextmenu", e => { if (V3.on) e.preventDefault(); });
+canvas.addEventListener("pointerdown", e => { if (!V3.on || e.button !== 2) return; V3.pan = [e.clientX, e.clientY]; try { canvas.setPointerCapture(e.pointerId); } catch (x) {} canvas.style.cursor = "move"; e.preventDefault(); });
+canvas.addEventListener("pointermove", e => { if (!V3.pan) return; pan3(e.clientX - V3.pan[0], e.clientY - V3.pan[1]); V3.pan = [e.clientX, e.clientY]; });
+const endPan3 = () => { if (V3.pan) { V3.pan = null; canvas.style.cursor = ""; } };
+canvas.addEventListener("pointerup", endPan3); canvas.addEventListener("pointercancel", endPan3);
+function resetView() { if (V3.on) { V3.R = [1, 0, 0, 0, 1, 0, 0, 0, 1]; V3.touched = false; fit3(); run3(); draw(); } else { touched = false; fit(); draw(); } }
+function click3(ev) {
+  const x = ev.clientX, y = ev.clientY; $("results").hidden = true; if (matches && !$("find").value.trim()) matches = null;
+  const h = hubMode() && !connect ? pick3(x, y, 0, true) : null; if (h) { openHub(h); return; }
+  const s = pick3(x, y, reach(ev) + 2, false); if (s) { tap(s); return; }
+  from = null; if (!$("sheet").hidden) closeSheet(); draw();
+}
+function move3(ev) { const x = ev.clientX, y = ev.clientY, h = (hubMode() && !connect ? pick3(x, y, 0, true) : null) || pick3(x, y, 10, false); canvas.style.cursor = h ? "grab" : ""; if (h !== hover) { hover = h; draw(); run3(); } }
+/* Dragging a song or hub in 3D: it moves across the screen at the depth it was at, and the springs pull its connections along. */
+function drag3(g, ev) {
+  const v = g.s, i = v.i3, P = V3.P; if (!P || V3.nodes[i] !== v) return; const R = V3.R, c = V3.c;
+  if (!g.moved) { g.moved = true; V3.touched = true; V3.anim = null; hover = v; V3.target = .1; V3.alpha = Math.max(V3.alpha, .1); canvas.style.cursor = "grabbing";
+    g.z3 = R[6] * (P.x[i] - c[0]) + R[7] * (P.y[i] - c[1]) + R[8] * (P.z[i] - c[2]); }
+  const [ox, oy] = frame3(), Dc = V3.rad * 3.2, f = Dc / Math.max(Dc * .2, Dc + g.z3) * V3.S, X = (ev.x - ox) / f, Y = (ev.y - oy) / f, Z = g.z3;
+  P.fx[i] = P.x[i] = c[0] + R[0] * X + R[3] * Y + R[6] * Z; P.fy[i] = P.y[i] = c[1] + R[1] * X + R[4] * Y + R[7] * Z; P.fz[i] = P.z[i] = c[2] + R[2] * X + R[5] * Y + R[8] * Z;
+  run3(); draw();
+}
+function drop3(g) { const i = g.s.i3, P = V3.P; if (P && V3.nodes[i] === g.s) { P.fx[i] = P.fy[i] = P.fz[i] = NaN; } V3.target = warmth(); hover = null; canvas.style.cursor = ""; run3(); draw(); }
+function setSpin(on) { V3.spin = !!on && !calm; view.spin3 = !!on; saveView(); $("bSpin").setAttribute("aria-pressed", String(V3.spin)); run3(); }
+function set3(on, quiet) {
+  V3.on = !!on; view.d3d = V3.on; saveView(); hover = null; from = null; rubber = null;
+  $("b3d").setAttribute("aria-pressed", String(V3.on)); $("bSpin").hidden = !V3.on || calm;
+  if (V3.on) { canvas.__zoom = d3.zoomIdentity; V3.prev = d3.zoomIdentity; if (songs.length) start3(false); if (!quiet) toast("3D: drag to turn it, right-drag or two fingers to slide it, drag a dot to move it"); }
+  else { save3(true); canvas.__zoom = T; canvas.style.cursor = ""; if (sim && !calm) { sim.alphaTarget(warmth()); if (sim.alpha() > .015 || view.live) sim.restart(); } }
+  draw();
+}
+/* A genre line's colour: a spoke takes its hub's colour (a family line, its sub-genre's); a line between two songs takes the
+   colour of the rarest genre they share, since that is the one pulling hardest. */
+let gcFor = null, gcCount = new Map();
+const genreCount = g => { if (gcFor !== edges) { gcFor = edges; gcCount = new Map(); songs.forEach(s => genresOf(s).forEach(x => gcCount.set(x, (gcCount.get(x) || 0) + 1))); } return gcCount.get(g) || 0; };
+function genreLineCol(e) {
+  if (e.target && e.target.hub) return hubCol(e.family ? e.source : e.target);
+  const B = new Set(genresOf(e.target)), sh = genresOf(e.source).filter(x => B.has(x)); if (!sh.length) return COL.genre;
+  const g = sh.reduce((b, x) => genreCount(x) < genreCount(b) ? x : b); return famOf.has(g) ? famCol(g) : COL.genre;
+}
+/* Drawing in 3D: lines first, faded by how far back they are; then every dot and hub from back to front. */
+function paint3() {
+  queued = false;
+  const dpr = Math.min(2, devicePixelRatio || 1); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  if (!V3.P) return;
+  project3();
+  const lineOn = k => k === "own" || view.lines[k];
+  const focus = sel || hover, near = new Set(), kin = focus ? kinOf(focus).filter(k => lineOn(k.kind)) : [];
+  if (focus) { near.add(focus.id); kin.forEach(k => near.add(k.s.id)); }
+  const OPL = !focus && openPathId ? new Set((paths.find(p => p.id === openPathId) || { ids: [] }).ids) : !focus && litHub ? new Set(kinOf(litHub).filter(k => lineOn(k.kind)).map(k => k.s.id)) : null;
+  const [z0, z1] = V3.zr, back = v => z1 > z0 ? Math.max(0, Math.min(1, (v.sz - z0) / (z1 - z0))) : 0, fog = v => 1 - .72 * back(v), ok = v => v && v.sx != null;
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  const faded = (pairs, a, w, dash) => {
+    const B = [[], [], []]; for (const [u, v] of pairs) { if (!ok(u) || !ok(v)) continue; const t = (back(u) + back(v)) / 2; B[t < .34 ? 0 : t < .67 ? 1 : 2].push(u, v); }
+    ctx.lineWidth = w; if (dash) ctx.setLineDash(dash);
+    B.forEach((l, k) => { if (!l.length) return; ctx.globalAlpha = a * [1, .6, .3][k]; ctx.beginPath(); for (let i = 0; i < l.length; i += 2) { ctx.moveTo(l[i].sx, l[i].sy); ctx.lineTo(l[i + 1].sx, l[i + 1].sy); } ctx.stroke(); });
+    if (dash) ctx.setLineDash([]);
+  };
+  const solid = (pairs, a, w) => { ctx.globalAlpha = a; ctx.lineWidth = w; ctx.beginPath(); for (const [u, v] of pairs) if (ok(u) && ok(v)) { ctx.moveTo(u.sx, u.sy); ctx.lineTo(v.sx, v.sy); } ctx.stroke(); };
+  const viaH = hubMode() && focus && !focus.hub ? new Set(spokes.filter(e => e.source === focus && e.target.hub && !e.family && lineOn(e.kind)).map(e => e.target)) : null;
+  /* Genre lines take their genre's colour (the same colour as its hub and songs); every other kind keeps its own colour. */
+  const lines = (list, kind, how, a, w, dash) => { if (!list.length) return; if (kind !== "genre") { ctx.strokeStyle = lineStyle[kind][0]; how(list.map(e => [e.source, e.target]), a, w, dash); return; }
+    const m = new Map(); for (const e of list) { const c = e.gc || (e.gc = genreLineCol(e)); if (!m.has(c)) m.set(c, []); m.get(c).push([e.source, e.target]); } m.forEach((l, c) => { ctx.strokeStyle = c; how(l, a, w, dash); }); };
+  if (hubMode()) for (const kind of HUBKINDS) {
+    if (!view.lines[kind]) continue; const a = lineStyle[kind][1], w = lineStyle[kind][2];
+    lines(spokes.filter(e => e.kind === kind && !e.family), kind, faded, focus || OPL ? .05 : Math.min(.5, a * 1.4), w);
+    lines(spokes.filter(e => e.kind === kind && e.family), kind, faded, focus || OPL ? .15 : .75, 2.2, [6, 4]);
+    if (viaH) lines(spokes.filter(e => e.kind === kind && !e.family && viaH.has(e.target) && e.source !== focus), kind, solid, .5, 1.1);
+    lines(spokes.filter(e => e.kind === kind && (e.source === focus || e.target === focus || (litHub && (e.target === litHub || (e.family && e.source === litHub))))), kind, solid, .95, 1.8);
+  }
+  for (const kind of ["added", "genre", "mood", "artist", "album", "tag", "own"]) {
+    if (hubMode() && HUBKINDS.includes(kind)) continue;
+    const a = lineStyle[kind][1], w = lineStyle[kind][2];
+    if (view.lines[kind]) lines(edges.filter(e => e.kind === kind), kind, faded, focus || OPL ? (kind === "own" ? .3 : .04) : a, w);
+    lines(kin.filter(k => k.kind === kind).map(k => ({ source: focus, target: k.s })), kind, solid, .95, kind === "own" ? 3 : 1.8);
+  }
+  if (view.lines.path || openPathId) for (const Pth of paths) {
+    const es = edges.filter(e => e.path === Pth && ok(e.source) && ok(e.target)); if (!es.length) continue;
+    const on = openPathId === Pth.id || (focus && es.some(e => e.source === focus || e.target === focus)), dim = (focus || openPathId) && !on; if (!view.lines.path && !on) continue;
+    const c = pathCol(Pth); ctx.strokeStyle = c; ctx.fillStyle = c; ctx.globalAlpha = dim ? .12 : on ? 1 : .8; ctx.lineWidth = on ? 3 : 2.2;
+    ctx.beginPath(); for (const e of es) { ctx.moveTo(e.source.sx, e.source.sy); ctx.lineTo(e.target.sx, e.target.sy); } ctx.stroke();
+    ctx.beginPath(); for (const e of es) { const x1 = e.source.sx, y1 = e.source.sy, x2 = e.target.sx, y2 = e.target.sy, mx = x1 + (x2 - x1) * .55, my = y1 + (y2 - y1) * .55, an = Math.atan2(y2 - y1, x2 - x1), sz = on ? 8 : 6;
+      ctx.moveTo(mx + Math.cos(an) * sz, my + Math.sin(an) * sz); ctx.lineTo(mx + Math.cos(an + 2.5) * sz, my + Math.sin(an + 2.5) * sz); ctx.lineTo(mx + Math.cos(an - 2.5) * sz, my + Math.sin(an - 2.5) * sz); ctx.closePath(); } ctx.fill();
+  }
+  const famH = h => spokes.filter(e => e.family && (e.source === h || e.target === h)).map(e => e.source === h ? e.target : e.source);
+  const mineH = !hubMode() ? null : focus ? (focus.hub ? new Set([focus, ...famH(focus)]) : new Set(spokes.filter(e => e.source === focus && e.target.hub && lineOn(e.kind)).map(e => e.target))) : litHub ? new Set([litHub, ...famH(litHub)]) : null;
+  const rad = v => v.hub ? Math.max(3, hubR(v) * Math.sqrt(v.sf)) : Math.max(1.4, Math.min(9, 3.4 * Math.sqrt(v.sf)));
+  const vis = [], shown = [];
+  for (const v of V3.nodes.filter(v => ok(v) && (!v.hub || hubOn(v))).sort((a, b) => b.sz - a.sz)) {
+    const x = v.sx, y = v.sy; if (x < -30 || y < -30 || x > W + 30 || y > H + 30) continue; const fa = fog(v);
+    if (v.hub) { const on = mineH ? mineH.has(v) : !OPL; ctx.globalAlpha = (on ? 1 : .25) * (.3 + .7 * fa); ctx.fillStyle = hubCol(v); ctx.beginPath(); ctx.arc(x, y, rad(v), 0, 7); ctx.fill();
+      const typed = !(v.kinds.length === 1 && v.kind === "genre"); ctx.strokeStyle = typed ? COL[v.kind] : COL.bg; ctx.lineWidth = typed ? 2.5 : 2; ctx.stroke(); if (on) shown.push(v); continue; }
+    const on = matches ? matches.has(v.id) : focus ? near.has(v.id) : OPL ? OPL.has(v.id) : true;
+    ctx.globalAlpha = (on ? 1 : .2) * fa; ctx.fillStyle = v.col; ctx.beginPath(); ctx.arc(x, y, rad(v) + Math.min(4, v.deg) * .7 + (focus && near.has(v.id) ? 1.5 : 0) + (v === sel ? 2 : 0), 0, 7); ctx.fill();
+    if (v.deg || v === mark || v === from) { const m = v === mark || v === from; ctx.strokeStyle = m ? COL.fg : COL.own; ctx.lineWidth = m ? 3 : 1.5; ctx.stroke(); }
+    if (on) vis.push(v);
+  }
+  ctx.globalAlpha = 1; ctx.textAlign = "center";
+  const boxes = [], put = (t, x, y, c, a) => { const w = ctx.measureText(t).width / 2 + 3; if (boxes.some(b => Math.abs(b[0] - x) < b[2] + w && Math.abs(b[1] - y) < 15)) return; boxes.push([x, y, w]); ctx.globalAlpha = a; ctx.strokeStyle = COL.bg; ctx.lineWidth = 4; ctx.strokeText(t, x, y); ctx.fillStyle = c; ctx.fillText(t, x, y); };
+  const songNames = list => { ctx.font = "12px Inter, system-ui, sans-serif"; for (const s of list.slice(0, 160)) put(s.t.length > 28 ? s.t.slice(0, 27) + "…" : s.t, s.sx, s.sy + rad(s) + 14, COL.fg, focus ? 1 : .4 + .6 * fog(s)); };
+  const nearFirst = (a, b) => a.sz - b.sz;
+  if (focus) songNames([focus, ...vis.filter(s => s !== focus && near.has(s.id)).sort(nearFirst)]);
+  else if (OPL) songNames(vis.filter(s => OPL.has(s.id)).sort(nearFirst));
+  if (hubMode()) { ctx.font = "600 12px Inter, system-ui, sans-serif"; for (const h of shown.filter(h => mineH ? mineH.has(h) : true).sort((a, b) => b.members.length * fog(b) ** 2 - a.members.length * fog(a) ** 2)) put(h.label.length > 28 ? h.label.slice(0, 26) + "…" : h.label, h.sx, h.sy - rad(h) - 6, hubCol(h), .45 + .55 * fog(h)); }
+  if (!focus && !OPL && (V3.zoom > 2.2 || vis.length < 30)) songNames(vis.slice().sort((a, b) => b.deg - a.deg || a.sz - b.sz));
+  const OP = paths.find(p => p.id === openPathId);
+  if (OP) { ctx.font = "600 11px Inter, system-ui, sans-serif"; ctx.globalAlpha = 1; OP.ids.forEach((id, i) => { const s = byId.get(id); if (!ok(s)) return; const x = s.sx + rad(s) + 7, y = s.sy - rad(s) - 5; ctx.fillStyle = pathCol(OP); ctx.beginPath(); ctx.arc(x, y, 8, 0, 7); ctx.fill(); ctx.fillStyle = COL.bg; ctx.fillText(String(i + 1), x, y + 4); }); }
+  if (view.lines.own && focus) { ctx.font = "12px Inter, system-ui, sans-serif"; for (const e of edges) if (e.kind === "own" && e.note && (e.source === focus || e.target === focus) && ok(e.source) && ok(e.target)) put(e.note.slice(0, 34), (e.source.sx + e.target.sx) / 2, (e.source.sy + e.target.sy) / 2, COL.own, 1); }
+  ctx.globalAlpha = 1; ctx.font = "12px Inter, system-ui, sans-serif";
+  if (spinning() || V3.anim || V3.alpha > .004) run3();
+}
+
+/* ---------- saving ---------- */
+let db = null, base = null, saveOK = false;
+const jobs = new Map(), running = new Set();
+function queue(key, job) { jobs.set(key, job); run(key); }
+async function run(key) {
+  if (running.has(key)) return; running.add(key);
+  while (jobs.has(key)) {
+    const job = jobs.get(key); jobs.delete(key);
+    try { await job(); }
+    catch (e) {
+      if (e && e.code === "unavailable") { await new Promise(r => setTimeout(r, 600 + Math.random() * 900)); try { await job(); continue; } catch (e2) {} }
+      toast(e && e.code === "quota_exceeded" ? "Storage is full. That change did not save." : "That change did not save. Use Load, then Back up, to keep a copy.");
+    }
+  }
+  running.delete(key);
+}
+const SHARDS = 8, shardOf = id => parseInt(hash(id), 36) % SHARDS;
+const doc = name => db.doc(base + "/" + name), linkCol = () => doc("map").collection("links");
+function saveLink(l) { if (!blank && saveOK) queue("link" + l.id, () => linkCol().doc(l.id).set({ a: l.a, b: l.b, note: l.note || "" })); }
+const pathCol2 = () => doc("map").collection("paths");
+function savePath(P) { if (!blank && saveOK) queue("path" + P.id, () => pathCol2().doc(P.id).set({ name: P.name, ids: P.ids.slice(), loop: !!P.loop, at: P.at || 0 })); }
+function dropPath(id) { if (!blank && saveOK) queue("path" + id, () => pathCol2().doc(id).delete()); }
+function dropLink(id) { if (!blank && saveOK) queue("link" + id, () => linkCol().doc(id).delete()); }
+function saveTags(ids) { if (blank || !saveOK) return; new Set(ids.map(shardOf)).forEach(n => queue("tags" + n, () => { const t = {}; for (const id in tags) if (shardOf(id) === n) t[id] = tags[id]; return doc("tags-" + n).set({ t }); })); }
+const prep = s => { const o = { ...s, yr: /^\d{4}$/.test(s.y) ? s.y : "" }; delete o.x; delete o.y; o.raw = s.raw || s.a || ""; o.artists0 = [...new Set(o.raw.split(/(?<!\\),\s*/).map(x => x.replace(/\\,/g, ",").trim()).filter(Boolean))]; return credit(o); };
+function credit(s) { s.artists = [...(credits[s.id] || s.artists0)]; s.a = s.artists.join(", "); return s; }
+function saveCredits() { if (!blank && saveOK) queue("credits", () => doc("credits").set({ c: JSON.parse(JSON.stringify(credits)) })); }
+function savePrefs() { if (!blank && saveOK) queue("prefs", () => doc("prefs").set({ ignore: prefs.ignore.slice(), hide: prefs.hide.slice(), artistNo: JSON.parse(JSON.stringify(prefs.artistNo)), parentOf: JSON.parse(JSON.stringify(prefs.parentOf || {})) })); }
+function savePins() { if (!blank && saveOK) queue("pins", () => doc("pinned").set({ p: { ...pins } })); }
+function saveNames() { if (!blank && saveOK) queue("names", () => doc("names").set({ n: { ...names } })); }
+const plain = s => ({ id: s.id, t: s.t, a: s.raw, al: s.al, y: s.yr || "", sp: s.sp, g: s.g, e: s.e, v: s.v, ac: s.ac, da: s.da, ins: s.ins ?? null, te: s.te ?? null, ad: s.ad || "", n: s.n ?? null });
+function saveSongs() {
+  if (!saveOK) return;
+  const list = songs.map(plain), parts = [];
+  for (let i = 0; i < list.length; i += 150) parts.push(list.slice(i, i + 150));
+  queue("songs", async () => { for (let i = 0; i < parts.length; i++) await doc("songs-" + i).set({ s: parts[i] }); await doc("map").set({ parts: parts.length }); toast("Saved " + list.length + " songs"); });
+}
+function say(text, again) { const b = $("banner"); b.hidden = false; b.replaceChildren(text, again ? el("button", { style: "margin-left:8px", onclick: load }, "Try again") : ""); }
+async function load() {
+  say("Loading spark // FATE\u2026");
+  const soft = async f => { for (let n = 0; ; n++) { try { return await f(); } catch (e) { if (n >= 2) throw e; await new Promise(r => setTimeout(r, 500 * (n + 1) + Math.random() * 500)); } } };
+  const get = name => soft(() => doc(name).get());
+  try {
+    const [user, d] = await Promise.all([claude.use("user"), claude.use("db")]); db = d;
+    const id = user && await soft(() => user.id());
+    if (!db || !id) { say("Your songs could not be opened. Check that you are signed in to Claude.", true); return; }
+    base = "data/users/" + id;
+    const meta = await get("map"), n = meta.exists ? meta.data().parts || 0 : 0;
+    const [parts, tg, nm, pn, cr, fd, gu, pf, L, PS] = await Promise.all([Promise.all(d3.range(n).map(i => get("songs-" + i))), Promise.all(d3.range(SHARDS).map(i => get("tags-" + i))), get("names"), get("pinned"), get("credits"), get("found"), get("guess"), get("prefs"), soft(() => linkCol().limit(1000).get()), soft(() => pathCol2().limit(500).get())]);
+    if (!blank) return;
+    const copy = o => JSON.parse(JSON.stringify(o || {}));
+    tg.forEach(d => { if (d.exists) Object.assign(tags, copy(d.data().t)); });
+    if (nm.exists) names = copy(nm.data().n);
+    if (cr.exists) credits = copy(cr.data().c);
+    if (fd.exists) mbg = copy(fd.data().g);
+    if (gu.exists) guessed = new Set(gu.data().ids || []);
+    if (pf.exists) prefs = { ignore: [...(pf.data().ignore || [])], hide: [...(pf.data().hide || [])], artistNo: copy(pf.data().artistNo), parentOf: copy(pf.data().parentOf) };
+    if (pn.exists) pins = copy(pn.data().p);
+    paths = PS.docs.map(d => ({ id: d.id, name: d.data().name || "path", ids: [...(d.data().ids || [])], loop: !!d.data().loop, at: d.data().at || 0 })).sort((a, b) => a.at - b.at);
+    own = L.docs.map(d => ({ id: d.id, a: d.data().a, b: d.data().b, note: d.data().note }));
+    saveOK = true;
+    if (parts.some(d => !d.exists)) { say("Part of your song list is missing. Nothing was changed. Try again, or load the list again under Load.", true); return; }
+    const got = parts.flatMap(d => d.data().s);
+    if (!got.length) { say("No songs yet. Tap Load to add your list."); return; }
+    songs = got.map(prep); blank = false;
+    try { const p = JSON.parse(localStorage.getItem(POSKEY) || "{}"); songs.forEach(s => { if (p[s.id]) { s.x = p[s.id][0]; s.y = p[s.id][1]; } }); } catch (e) {}
+    $("banner").hidden = true; touched = false; build();
+  } catch (e) { saveOK = false; if (blank) say("Your saved map could not be reached.", true); }
+}
+
+/* ---------- links ---------- */
+function link(a, b) {
+  from = null; rubber = null;
+  let l = own.find(x => (x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id));
+  if (!l) { l = { id: "l" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), a: a.id, b: b.id, note: "" }; own.push(l); saveLink(l); build2(); }
+  openLink(l);
+}
+function build2() { touched = true; build(); }
+function openLink(l) {
+  const a = byId.get(l.a), b = byId.get(l.b), note = el("input", { type: "text", id: "lnote", value: l.note || "", maxLength: 200, placeholder: "Why do they connect? (optional)" });
+  note.setAttribute("aria-label", "Note on this link");
+  const save = () => { l.note = note.value.trim(); saveLink(l); build2(); openSong(a); };
+  note.onkeydown = e => { if (e.key === "Enter") save(); };
+  sheet(el("h2", {}, a.t + " ↔ " + b.t), note, el("div", { className: "wrap" }, el("button", { className: "main", onclick: save }, "Save note"),
+    el("button", { onclick: () => { own = own.filter(x => x !== l); dropLink(l.id); build2(); openSong(a); } }, "Remove link")));
+}
+
+/* ---------- sheets ---------- */
+function sheet(...kids) { const s = $("sheet"); s.replaceChildren(...kids, el("button", { className: "close", "aria-label": "Close", onclick: closeSheet }, "×")); s.hidden = false; s.scrollTop = 0; draw(); }
+function closeSheet() { $("sheet").hidden = true; sel = mark = null; openPathId = null; litHub = null; canvas.style.cursor = ""; draw(); }
+function center2(s, k) { const side = W >= 800 && !$("sheet").hidden ? 360 : 0, low = W < 800 && !$("sheet").hidden ? H * .46 : 80; glide(d3.zoomIdentity.translate((W - side) / 2, 62 + (H - low - 62) / 2).scale(k).translate(-s.x, -s.y)); }
+function showOnMap(s) { if (V3.on) { focus3(s, 2.4); return; } center2(s, Math.max(T.k, 2.6)); }
+/* Only move the map if the panel or the screen edge would hide the song. */
+function reveal(s) { if (V3.on) { if (off3(s)) focus3(s, 0); return; } const side = W >= 800 ? 360 : 0, low = W < 800 ? H * .46 : 80, x = T.applyX(s.x), y = T.applyY(s.y); if (x < 24 || x > W - side - 24 || y < 70 || y > H - low - 24) center2(s, T.k); }
+function openGroup(g) {
+  sel = null; mark = null;
+  const inp = el("input", { type: "text", id: "gname", value: g.name, maxLength: 60 }); inp.setAttribute("aria-label", "Territory name");
+  const save = () => { const v = inp.value.trim(); g.songs.forEach(s => delete names[s.id]); if (v && v !== g.auto) names[g.core.id] = v; saveNames(); g.name = v || g.auto; openGroup(g); toast("Name saved"); };
+  inp.onkeydown = e => { if (e.key === "Enter") save(); };
+  const near = [...g.border].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  sheet(el("h2", {}, g.name), el("p", { className: "dim" }, g.songs.length + " songs, " + g.inside + " connections inside" + (g.about ? ". Compared with the rest: " + g.about : "") + (g.holds.length ? ". Mostly its own: " + g.holds.join(", ") : "")),
+    el("div", { className: "wrap" }, inp, el("button", { onclick: save }, "Rename")),
+    near.length ? el("div", { className: "group" }, el("h3", {}, "Most connected to"), el("div", { className: "wrap" }, near.map(([o, n]) => el("button", { onclick: () => openGroup(o) }, o.name + " (" + (Math.round(n * 10) / 10) + ")")))) : "",
+    el("h3", {}, "Songs, most connected first"),
+    el("div", { className: "results", style: "max-height:none" }, g.songs.map(s => el("button", { className: "row", onclick: () => openSong(s) }, el("span", {}, s.t, el("i", {}, "  " + s.a))))));
+  if (V3.on) frameList3(g.songs); glide(box(g.box[0] - 20, g.box[1] + 20, g.box[2] - 20, g.box[3] + 20, 4));
+}
+function tagRow(s, key, label) {
+  const mine = (tags[s.id] || {})[key] || [], inp = el("input", { type: "text", id: "tag-" + key, placeholder: "Add " + label, maxLength: 40 });
+  inp.setAttribute("aria-label", "Add " + label);
+  const put = list => { tags[s.id] = { ...(tags[s.id] || {}), [key]: list }; saveTags([s.id]); build2(); openSong(s, true); };
+  const known = [...new Set(Object.values(tags).flatMap(x => x[key] || []))].filter(x => !mine.includes(x)).sort(), dl = el("datalist", { id: "known-" + key }, known.map(v => el("option", { value: v })));
+  inp.setAttribute("list", dl.id);
+  const add = () => { const v = inp.value.trim().toLowerCase(); if (v && !mine.includes(v)) put([...mine, v]); };
+  inp.onkeydown = e => { if (e.key === "Enter") add(); };
+  return el("div", { className: "wrap" }, mine.map(m => el("button", { title: "Remove", "aria-label": "Remove " + m, onclick: () => put(mine.filter(x => x !== m)) }, m + " ×")), inp, dl, el("button", { onclick: add }, "Add"));
+}
+function dropForArtist(a, g) { prefs.artistNo[a] = [...new Set([...(prefs.artistNo[a] || []), g])]; savePrefs(); build2(); toast("Removed " + g + " from every song by " + a); }
+function artistGenreRows(list, back) {
+  return list.map(a => { const by = roster.get(a) || [], gs = [...new Set(by.flatMap(o => givenOf(o)))].filter(g => !prefs.ignore.includes(g) && !(prefs.artistNo[a] || []).includes(g));
+    return gs.length ? el("div", { className: "group" }, el("p", { className: "dim" }, "For every song by " + a + ":"), el("div", { className: "wrap" }, gs.map(g => el("button", { title: "Remove from every song by " + a, onclick: () => { dropForArtist(a, g); back(); } }, g + " \u00d7")))) : null; });
+}
+function genreRow(s) {
+  const put = list => { tags[s.id] = { ...(tags[s.id] || {}), h: list }; saveTags([s.id]); build2(); openSong(s); }, gone = removedOf(s), g = givenOf(s);
+  const mb = (mbg[s.id] || []).filter(x => g.includes(x) && !(s.g || []).includes(x));
+  return g.length || gone.length ? el("div", { className: "group" }, mb.length ? el("p", { className: "dim" }, (guessed.has(s.id) ? "Claude\u2019s guess: " : "Looked up: ") + mb.join(", ")) : null, el("div", { className: "wrap" }, g.map(x => el("button", { title: "Remove", "aria-label": "Remove " + x, onclick: () => put([...gone, x]) }, x + " ×")), gone.length ? el("button", { onclick: () => put([]) }, "Put back " + gone.join(", ")) : null)) : null;
+}
+const spelled = v => { v = v.trim(); const k = v.toLowerCase(); for (const a of roster.keys()) if (a.toLowerCase() === k) return a; return v; };
+function setArtists(s, list) { if (list.join("|") === s.artists0.join("|")) delete credits[s.id]; else credits[s.id] = list; credit(s); }
+function artistRow(s) {
+  const inp = el("input", { type: "text", id: "artist-add", placeholder: "Add an artist", maxLength: 80 }), dl = el("datalist", { id: "known-artists" }, [...roster.keys()].filter(a => !s.artists.includes(a)).sort((a, b) => a.localeCompare(b)).map(a => el("option", { value: a })));
+  inp.setAttribute("aria-label", "Add an artist"); inp.setAttribute("list", dl.id);
+  const put = list => { setArtists(s, list); saveCredits(); build2(); openSong(s); };
+  const add = () => { const v = spelled(inp.value); if (v && !s.artists.includes(v)) put([...s.artists, v]); };
+  inp.onkeydown = e => { if (e.key === "Enter") add(); };
+  return el("div", { className: "wrap" }, s.artists.map(a => el("button", { title: "Remove", "aria-label": "Remove " + a, onclick: () => put(s.artists.filter(x => x !== a)) }, a + " ×")), inp, dl, el("button", { onclick: add }, "Add"), credits[s.id] ? el("button", { onclick: () => put(s.artists0) }, "Undo my edits") : null);
+}
+function openSong(s) {
+  touched = true; openPathId = null; litHub = null; sel = s; hover = null; mark = s;
+  const g = hasFeel(s) ? Math.round(s.e * 100) + "% energy, " + Math.round(s.v * 100) + "% happy" : "", kids = [el("h2", {}, s.t), el("p", { className: "dim" }, [s.a, s.al, s.yr].filter(Boolean).join(" · "))];
+  if (s.group) kids.push(el("div", {}, el("button", { onclick: () => openGroup(s.group) }, "In: " + s.group.name)));
+  kids.push(el("div", { className: "wrap" }, el("button", { className: "main", onclick: () => { setConnect(true); from = s; $("sheet").hidden = true; sel = null; toast("Zoom in on a territory, then the song, or use Find"); draw(); } }, "Connect this song"),
+    el("button", { onclick: () => showOnMap(s) }, "Zoom to it"),
+    W < 800 ? null : s.fx != null ? el("button", { onclick: () => { letGo([s]); openSong(s); } }, "Unpin") : el("button", { onclick: () => { pinHere(s); openSong(s); } }, "Pin in place"),
+    ...(spSong(s) || [])));
+  const mine = paths.filter(P => P.ids.includes(s.id)), pick = el("select", { id: "path-pick" }, [...paths.filter(P => !P.ids.includes(s.id)).map(P => el("option", { value: P.id }, P.name)), el("option", { value: "+" }, "New path\u2026")]);
+  pick.setAttribute("aria-label", "Path to add this song to");
+  kids.push(el("div", { className: "group" }, el("h3", {}, "Paths"), mine.map(P => { const i = P.ids.indexOf(s.id), n = P.ids.length, go = j => { const o = byId.get(P.ids[(j + n) % n]); if (o) openSong(o); };
+    return el("div", { className: "wrap" }, el("button", { onclick: () => openPath(P) }, el("span", { className: "swatch", style: "background:" + pathCol(P) }), P.name + " \u00b7 " + (i + 1) + " of " + n + (P.loop ? " \u21bb" : "")), (P.loop || i > 0) ? el("button", { "aria-label": "Previous in " + P.name, onclick: () => go(i - 1) }, "\u2190") : null, (P.loop || i < n - 1) ? el("button", { "aria-label": "Next in " + P.name, onclick: () => go(i + 1) }, "\u2192") : null); }),
+    el("div", { className: "wrap" }, pick, el("button", { onclick: () => { if (pick.value === "+") { const P = newPath("new path"); P.ids.push(s.id); savePath(P); build2(); openPath(P, true); return; } const P = paths.find(p => p.id === pick.value); if (P) { P.ids.push(s.id); savePath(P); build2(); openSong(s); toast("Added as #" + P.ids.length + " in " + P.name); } } }, "Add to path"))));
+  if (s.at != null) { const go = j => { const o = timeline[j]; if (o) openSong(o); }, d = (s.ad || "").slice(2, 10).replace(/-/g, "/");
+    kids.push(el("div", { className: "group" }, el("h3", {}, "Order added"), el("div", { className: "wrap" }, el("span", { className: "dim" }, "#" + (s.at + 1) + " of " + timeline.length + (d ? " · " + d : "")), s.at > 0 ? el("button", { "aria-label": "Added before this", onclick: () => go(s.at - 1) }, "\u2190") : null, s.at < timeline.length - 1 ? el("button", { "aria-label": "Added after this", onclick: () => go(s.at + 1) }, "\u2192") : null))); }
+  kids.push(el("div", { className: "group" }, el("h3", {}, "Artists"), artistRow(s)));
+  kids.push(el("div", { className: "group" }, el("h3", {}, "Mood"), g ? el("p", { className: "dim" }, "From the audio: " + g) : null, tagRow(s, "m", "a mood")));
+  kids.push(el("div", { className: "group" }, el("h3", {}, "Genre"), genreRow(s), ...artistGenreRows(s.artists || [], () => openSong(s)), allGenresOf(s).length > MAXG ? el("p", { className: "dim" }, "Counting the first " + MAXG + ": " + genresOf(s).join(", ") + ". Not counted: " + allGenresOf(s).slice(MAXG).join(", ") + ".") : null, tagRow(s, "g", "a genre")));
+  kids.push(el("div", { className: "group" }, el("h3", {}, "Tags"), tagRow(s, "t", "a tag")));
+  const names = { own: "Your links", mood: "Close in mood", genre: "Close in genre", artist: "Same artist", tag: "Same tags" };
+  for (const k of KINDS.filter(k => k !== "artist" && k !== "album" && k !== "tag" && k !== "path" && k !== "added" && shows(k))) {
+    const es = adj.get(s.id).filter(e => e.kind === k); if (!es.length) continue;
+    kids.push(el("div", { className: "group" }, el("h3", {}, names[k]), el("div", { className: "results", style: "max-height:none" }, es.map(e => {
+      const o = e.source === s ? e.target : e.source;
+      return el("div", { style: "display:flex" }, el("button", { className: "row", onclick: () => openSong(o) }, el("span", {}, o.t, el("i", {}, "  " + o.a + (e.note ? "  “" + e.note + "”" : "")))),
+        k === "own" ? el("button", { style: "border:0;background:none;flex:none", onclick: () => openLink(own.find(x => x.id === e.id)) }, "Edit") : null);
+    }))));
+  }
+  if (shows("tag")) tagsOf(s).forEach(t => { const l = (tagged.get(t) || []).filter(o => o !== s); if (l.length) kids.push(el("div", { className: "group" }, el("h3", {}, "Also tagged " + t + " (" + l.length + ")"), el("div", { className: "results", style: "max-height:none" }, l.map(o => el("button", { className: "row", onclick: () => openSong(o) }, el("span", {}, o.t, el("i", {}, "  " + o.a))))))); });
+  if (shows("album") && s.album) kids.push(el("div", { className: "group" }, el("h3", {}, "Also on " + albumName(s.al) + " (" + (s.album.length - 1) + ")"), el("div", { className: "results", style: "max-height:none" }, s.album.filter(o => o !== s).map(o => el("button", { className: "row", onclick: () => openSong(o) }, el("span", {}, o.t, el("i", {}, "  " + o.a)))))));
+  if (shows("artist")) s.artists.forEach(a => { const l = (roster.get(a) || []).filter(o => o !== s); if (l.length) kids.push(el("div", { className: "group" }, el("h3", {}, "Also by " + a + " (" + l.length + ")"), el("div", { className: "results", style: "max-height:none" }, l.map(o => el("button", { className: "row", onclick: () => openSong(o) }, el("span", {}, o.t, el("i", {}, "  " + o.a))))))); });
+  sheet(...kids); reveal(s);
+}
+function setConnect(v) { connect = v; from = null; $("bConnect").setAttribute("aria-pressed", v); draw(); }
+$("bConnect").onclick = () => { setConnect(!connect); if (connect) { closeSheet(); toast("Drag between two songs, or tap one then the other"); } };
+
+$("bFind").onclick = () => { const f = $("finder"); f.hidden = !f.hidden; $("bFind").setAttribute("aria-pressed", !f.hidden); if (!f.hidden) $("find").focus(); else { $("find").value = ""; search(); } };
+function found(q) { q = q.trim().toLowerCase(); return q ? songs.filter(s => (s.t + " " + s.a + " " + tagsOf(s).join(" ")).toLowerCase().includes(q)) : []; }
+function search() {
+  const q = $("find").value, ql = q.trim().toLowerCase(), f = found(q), r = $("results"), done = () => { $("find").value = ""; search(); $("finder").hidden = true; $("bFind").setAttribute("aria-pressed", "false"); };
+  const kindName = { tag: "tag", album: "album", artist: "artist", genre: "genre" };
+  const hs = hubMode() && ql ? hubs.filter(h => hubOn(h) && h.parts.some(p => p[1].toLowerCase().includes(ql))).sort((a, b) => { const ea = a.parts.some(p => p[1].toLowerCase() === ql), eb = b.parts.some(p => p[1].toLowerCase() === ql); return eb - ea || b.members.length - a.members.length; }).slice(0, 8) : [];
+  matches = ql ? new Set(f.map(s => s.id)) : null;
+  r.hidden = !ql;
+  const hubRows = hs.map(h => el("button", { className: "row", onclick: () => { done(); openHub(h); if (V3.on) focus3(h, 1.6); glide(d3.zoomIdentity.translate((W - (W >= 800 ? 360 : 0)) / 2, 62 + (H - (W < 800 ? H * .46 : 80) - 62) / 2).scale(Math.max(T.k, 1.6)).translate(-h.x, -h.y)); } },
+    el("span", { className: "swatch", style: "background:" + hubCol(h) }), el("span", {}, h.name, el("i", {}, "  " + [...new Set(h.parts.map(p => kindName[p[0]]))].join(" + ") + " hub \u00b7 " + h.members.length + " songs"))));
+  /* Artists whose name matches (and who don't already show as a hub above): tap to light up and frame all their songs. */
+  const hubArt = new Set(hs.flatMap(h => h.parts.filter(p => p[0] === "artist").map(p => p[1])));
+  const arts = ql ? [...roster].filter(([a, l]) => a.toLowerCase().includes(ql) && !hubArt.has(a)).sort((a, b) => (b[0].toLowerCase() === ql) - (a[0].toLowerCase() === ql) || b[1].length - a[1].length).slice(0, 8) : [];
+  const artRows = arts.map(([a, l]) => el("button", { className: "row", onclick: () => { done(); if (l.length === 1) { openSong(l[0]); return; } matches = new Set(l.map(s => s.id)); if (V3.on) frameList3(l); const X = d3.extent(l, s => s.x), Y = d3.extent(l, s => s.y); glide(box(X[0] - 40, X[1] + 40, Y[0] - 40, Y[1] + 40, 3)); draw(); } },
+    el("span", { className: "swatch", style: "background:" + COL.artist }), el("span", {}, a, el("i", {}, "  artist \u00b7 " + l.length + (l.length === 1 ? " song" : " songs")))));
+  const songRows = f.slice(0, 40).map(s => el("button", { className: "row", onclick: () => { done(); if (connect && from) tap(s); else openSong(s); } }, el("span", {}, s.t, el("i", {}, "  " + s.a))));
+  r.replaceChildren(...(hubRows.length || artRows.length || songRows.length ? [...hubRows, ...artRows, ...songRows] : [el("p", { className: "dim", style: "margin:0;padding:12px" }, hubMode() ? "No song, artist, tag or hub matches that." : "No song, artist or tag matches that.")]));
+  draw();
+}
+$("find").oninput = search;
+
+function remap() { songs.forEach(s => { s.x = s.y = null; s.vx = s.vy = 0; }); touched = false; build(); }
+$("bView").onclick = () => {
+  sel = null;
+  const box = (grp, k, name) => { const i = el("input", { type: "checkbox", id: grp + "-" + k, checked: view[grp][k], onchange: () => { view[grp][k] = i.checked; saveView(); draw(); } }); i.setAttribute("aria-label", name); return el("label", {}, i); };
+  const mag = w => +w > 0 ? Math.round(Math.log10(+w) * 100) / 100 : -6;
+  const weigh = (k, name) => { const i = el("input", { type: "number", id: "wt-" + k, min: -6, max: 2, step: 1, value: mag(view.wt[k]), title: "Power of ten: 0 is ×1, -1 is ×0.1, 1 is ×10", disabled: !view.pull[k], style: "width:64px;min-height:40px;text-align:center" + (view.pull[k] ? "" : ";opacity:.45") }); i.setAttribute("aria-label", name);
+    i.onchange = () => { let v = parseFloat(i.value); if (!isFinite(v)) v = 0; v = Math.max(-6, Math.min(2, v)); i.value = v; view.wt[k] = Math.pow(10, v); saveView(); build2(); }; return el("label", {}, i); };
+  const counts = (k, name) => { const c = el("input", { type: "checkbox", id: "pull-" + k, checked: view.pull[k], onchange: () => { view.pull[k] = c.checked; const w = $("wt-" + k); if (w) { w.disabled = !c.checked; w.style.opacity = c.checked ? "" : ".45"; if (c.checked && !(+view.wt[k] > 0)) { view.wt[k] = 1; w.value = 0; } } saveView(); build2(); } }); c.setAttribute("aria-label", name); return el("label", {}, c); };
+  const pick = (id, opts, val, fn) => { const s = el("select", { id }, opts.map(o => el("option", { value: o[0], selected: o[0] === val }, o[1]))); s.onchange = () => { fn(s.value); saveView(); }; return s; };
+  const labels = { own: "Your links", mood: "Mood", genre: "Genre", artist: "Same artist", tag: "Tags", album: "Same album", path: "Paths", added: "Order added" };
+  sheet(el("h2", {}, "View"), V3.on ? el("div", { className: "group" }, el("p", { className: "dim" }, "3D: drag a song or hub to move it, drag anywhere else to turn the map. Right-drag, shift-drag or two fingers slide it; pinch or scroll to zoom; Reset (top right) brings it back. Tidy up, Untangle, MDS-ify and Scramble change the flat map."), el("div", { className: "wrap" }, el("button", { onclick: () => { closeSheet(); V3.touched = false; start3(true); toast("Laying it out again in 3D…"); } }, "New 3D layout"))) : null, el("div", { className: "wrap" }, el("button", { className: "main", onclick: () => { closeSheet(); toast("Tidying\u2026"); setTimeout(detangle, 30); } }, "Tidy up"), before ? el("button", { onclick: () => { closeSheet(); undoDetangle(); } }, "Undo") : null, el("button", { onclick: () => { closeSheet(); toast("Untangling\u2026 (about 5 seconds)"); setTimeout(() => untangle(), 50); } }, "Untangle crossings"), el("button", { onclick: () => { closeSheet(); toast("MDS-ifying\u2026"); setTimeout(mdsify, 50); } }, "MDS-ify"), el("button", { onclick: () => { closeSheet(); scramble(); } }, "Scramble"), el("button", { onclick: () => { if (V3.on) { V3.touched = false; fit3(); draw(); return; } touched = false; fit(); draw(); } }, "Fit on screen"), calm ? null : el("button", { id: "bLive", "aria-pressed": String(!!view.live), onclick: e => { setLive(!view.live); e.currentTarget.setAttribute("aria-pressed", String(!!view.live)); toast(view.live ? "Simulating until you turn it off" : "Settling down"); } }, "Keep simulating")),
+    el("div", {}, el("div", { className: "kind dim" }, el("span", {}), el("span", { style: "text-align:center" }, "Show"), el("span", { style: "text-align:center" }, "Count"), el("span", { style: "text-align:center" }, "Weight 10ⁿ")),
+      KINDS.map(k => el("div", { className: "kind" }, el("span", {}, el("span", { className: "sw", style: "background:var(--" + k + ")" }), labels[k]), box("lines", k, "Show " + labels[k]), counts(k, "Let " + labels[k] + " shape territories"), weigh(k, "How much " + labels[k] + " counts")))),
+    prefs.hide.length || prefs.ignore.length || Object.keys(prefs.artistNo).length ? el("div", { className: "group" }, el("h3", {}, "Hidden (tap to bring back)"), el("div", { className: "wrap" },
+      Object.entries(prefs.artistNo).flatMap(([a, gs]) => gs.map(g => el("button", { onclick: () => { prefs.artistNo[a] = gs.filter(x => x !== g); if (!prefs.artistNo[a].length) delete prefs.artistNo[a]; savePrefs(); build2(); $("bView").onclick(); } }, g + " (for " + a + ") \u00d7"))),
+      prefs.ignore.map(g => el("button", { onclick: () => { prefs.ignore = prefs.ignore.filter(x => x !== g); savePrefs(); build2(); $("bView").onclick(); } }, g + " (genre, everywhere) \u00d7")),
+      prefs.hide.map(id => el("button", { onclick: () => { prefs.hide = prefs.hide.filter(x => x !== id); savePrefs(); build2(); $("bView").onclick(); } }, id.split(":").slice(1).join(":") + " (" + id.split(":")[0] + " hub) \u00d7")))) : "",
+    !groups.length && famColors.size ? el("div", { className: "group" }, el("h3", {}, "Colours: genre families (by song count)"), el("div", { className: "wrap" }, [...famColors].map(([t, c]) => el("span", { style: "display:inline-flex;align-items:center;gap:6px;font-size:14px" }, el("span", { className: "swatch", style: "background:" + c }), t + " (" + (famAll.get(t) || 0) + ")")))) : "",
+    el("label", { className: "group" }, "Layout", pick("vLayout", [["springs", "Springs: settles anew each time"], ["best", "Best fit: the same map every time"], ["mds", "Classical MDS only (no refining, overlaps left in)"], ["timeline", "Order added in a line, then springs"], ["hubs", "Hubs: tags, artists, albums and genres as labelled points"]], view.layout || "springs", v => { view.layout = v; try { localStorage.removeItem(POSKEY); } catch (e) {} remap(); })),
+    el("label", { className: "group" }, "Territories", pick("vRes", [["0", "Off: just springs"], ["0.5", "Fewer, larger"], ["1", "Let the songs decide"], ["2", "More, smaller"], ["4", "Many, tiny"]], String(view.res), v => { view.res = +v; remap(); })),
+    el("label", { className: "group" }, "Closest matches per song (genre and mood)", pick("vK", [...[1, 2, 3, 4, 5].map(n => [String(n), String(n)]), ["0", "All"]], String(view.k), v => { view.k = +v; remap(); })),
+    W < 800 ? "" : (() => { const i = el("input", { type: "checkbox", id: "vPin", checked: view.pin, onchange: () => { view.pin = i.checked; saveView(); } }); return el("label", { style: "display:flex;gap:10px;align-items:center;min-height:44px" }, i, "Pin songs where I drop them"); })(),
+    (() => { const i = el("input", { type: "number", id: "vTight", min: .1, max: 2, step: .1, value: view.tight, style: "width:72px;min-height:40px;text-align:center" }); i.onchange = () => { view.tight = Math.max(.1, Math.min(2, parseFloat(i.value) || .5)); i.value = view.tight; saveView(); try { localStorage.removeItem(POSKEY); } catch (e) {} remap(); closeSheet(); }; return el("label", { style: "display:flex;gap:10px;align-items:center" }, i, "Tightness (lower spreads out)"); })(),
+    
+    songs.concat(hubs).some(s => s.fx != null) ? el("button", { onclick: () => { letGo(songs.concat(hubs).filter(s => s.fx != null)); closeSheet(); toast("Every song unpinned"); } }, "Unpin every song") : "");
+};
+
+$("bTag").onclick = () => {
+  sel = null; const chosen = new Set();
+  const q = el("input", { type: "search", id: "tq", placeholder: "Filter by song, artist, genre or tag" }), list = el("div", { className: "list" }), info = el("p", { className: "dim" }), tag = el("input", { type: "text", id: "tt", placeholder: "Mood, genre, tag or artist", maxLength: 40 });
+  q.setAttribute("aria-label", "Filter songs"); tag.setAttribute("aria-label", "Tag to add");
+  const shown = () => { const v = q.value.trim().toLowerCase(); return v ? songs.filter(s => (s.t + " " + s.a + " " + [...genresOf(s), ...moodsOf(s), ...tagsOf(s)].join(" ")).toLowerCase().includes(v)) : songs; };
+  const say = () => { info.textContent = chosen.size + " chosen, " + shown().length + " listed"; };
+  const render = () => { list.replaceChildren(...shown().slice(0, 150).map(s => { const c = el("input", { type: "checkbox", checked: chosen.has(s.id), onchange: () => { c.checked ? chosen.add(s.id) : chosen.delete(s.id); say(); } }); return el("label", { className: "row", style: "gap:12px;align-items:center" }, c, el("span", {}, s.t, el("i", {}, "  " + s.a + ([...moodsOf(s), ...tagsOf(s)].length ? "  [" + [...moodsOf(s), ...tagsOf(s)].join(", ") + "]" : "")))); })); say(); };
+  q.oninput = render;
+  const apply = key => { const v = tag.value.trim().toLowerCase(); if (!v || !chosen.size) { toast("Choose some songs and type a tag first"); return; }
+    chosen.forEach(id => { const t = tags[id] || {}, l = t[key] || []; if (!l.includes(v)) tags[id] = { ...t, [key]: [...l, v] }; });
+    saveTags([...chosen]); toast("Tagged " + chosen.size + " songs " + v); chosen.clear(); build2(); render(); };
+  const applyArtist = () => { const v = spelled(tag.value); if (!v || !chosen.size) { toast("Choose some songs and type an artist first"); return; }
+    chosen.forEach(id => { const o = byId.get(id); if (o && !o.artists.includes(v)) setArtists(o, [...o.artists, v]); });
+    saveCredits(); toast("Added " + v + " to " + chosen.size + " songs"); chosen.clear(); build2(); render(); };
+  sheet(el("h2", {}, "Tag several songs"), q, el("div", { className: "wrap" }, el("button", { onclick: () => { shown().forEach(s => chosen.add(s.id)); render(); } }, "Choose all listed"), el("button", { onclick: () => { chosen.clear(); render(); } }, "Clear")),
+    list, info, tag, el("div", { className: "wrap" }, el("button", { className: "main", onclick: () => apply("m") }, "Add as mood"), el("button", { onclick: () => apply("g") }, "Add as genre"), el("button", { onclick: () => apply("t") }, "Add as tag"), el("button", { onclick: () => applyArtist() }, "Add as artist")));
+  render();
+};
+
+$("bLoad").onclick = async () => {
+  sel = null;
+  const input = el("input", { type: "file", id: "file" }); input.setAttribute("aria-label", "Choose a file"); const msg = el("p", { className: "dim" });
+  input.onchange = async () => {
+    const f = input.files[0]; if (!f) return;
+    if (blank && !saveOK && $("banner").textContent.startsWith("Loading")) { msg.textContent = "Still loading your saved map. Try again in a moment."; return; }
+    try {
+      if (/\.zip$/i.test(f.name)) { msg.textContent = "That is a ZIP. Unzip it and choose the spark // FATE CSV inside."; return; }
+      const text = await f.text(); let list;
+      if (/\.json$/i.test(f.name)) { const b = JSON.parse(text); if (!Array.isArray(b.songs)) throw 0; list = b.songs; own = b.links || []; tags = b.tags || {}; names = b.names || {}; pins = b.pins || {}; credits = b.credits || {}; paths = b.paths || []; mbg = b.found || mbg; prefs = b.prefs || prefs; blank = false; own.forEach(saveLink); paths.forEach(savePath); saveTags(Object.keys(tags)); saveNames(); savePins(); saveCredits(); }
+      else { list = songsFrom(text); }
+      if (!list.length) { msg.textContent = "No songs found. Use the CSV from Exportify, or a text file with one song - artist per line."; return; }
+      blank = false; songs = list.map(prep);
+      touched = false; $("banner").hidden = true; build(); saveSongs();
+      const feel = songs.filter(hasFeel).length, gen = songs.filter(s => s.g.length).length;
+      msg.textContent = songs.length + " songs loaded. " + feel + " have audio mood data and " + gen + " have genres." + (saveOK ? "" : " Saving is not available here, so use Back up.");
+    } catch (e) { msg.textContent = "That file could not be read. Use a CSV from Exportify, a text list, or a backup from this page."; }
+  };
+  const dl = await claude.use("downloads").catch(() => null);
+  sheet(el("h2", {}, "Load songs"), el("p", {}, "Choose the CSV from Exportify. Loading a newer one later keeps your links and tags."),
+    el("div", { className: "wrap" }, el("label", { className: "file" }, "Choose file", input),
+      dl && !blank ? el("button", { onclick: () => dl.save({ filename: "spark-fate-backup.json", data: JSON.stringify({ songs: songs.map(plain), links: own, tags, names, pins, credits, paths, found: mbg, prefs }) }).catch(() => toast("The backup was not saved")) }, "Back up") : null), msg);
+};
+
+/* ---------- paths ---------- */
+function newPath(name) { const P = { id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, ids: [], loop: false, at: Date.now() }; paths.push(P); return P; }
+function pathsSheet() {
+  sel = null; openPathId = null; const name = el("input", { type: "text", id: "path-new", placeholder: "New path name", maxLength: 60 }); name.setAttribute("aria-label", "New path name");
+  const make = () => { const v = name.value.trim(); if (!v) { name.focus(); return; } const P = newPath(v); savePath(P); openPath(P, true); };
+  name.onkeydown = e => { if (e.key === "Enter") make(); };
+  sheet(el("h2", {}, "Paths"), el("p", { className: "dim" }, "Songs in an order you choose. Arrows show the way; a path can loop back to the start."),
+    paths.length ? el("div", { className: "results", style: "max-height:none" }, paths.map(P => el("button", { className: "row", onclick: () => openPath(P) }, el("span", { className: "swatch", style: "background:" + pathCol(P) }), el("span", {}, P.name, el("i", {}, "  " + P.ids.length + " songs" + (P.loop ? ", loops" : "")))))) : null,
+    el("div", { className: "wrap" }, name, el("button", { className: "main", onclick: make }, "New path")));
+  draw();
+}
+function openPath(P, fresh) {
+  sel = null; mark = null; openPathId = P.id; const keep = () => { savePath(P); build2(); openPath(P); };
+  const nm = el("input", { type: "text", id: "path-name", value: P.name, maxLength: 60 }); nm.setAttribute("aria-label", "Path name");
+  nm.onchange = () => { const v = nm.value.trim(); if (v) { P.name = v; savePath(P); } };
+  const loop = el("input", { type: "checkbox", id: "path-loop", checked: !!P.loop, onchange: () => { P.loop = loop.checked; keep(); } });
+  const list = P.ids.map((id, i) => { const s = byId.get(id), mv = d => { const j = i + d; if (j < 0 || j >= P.ids.length) return; [P.ids[i], P.ids[j]] = [P.ids[j], P.ids[i]]; keep(); };
+    return el("div", { className: "order" }, el("span", { className: "num" }, String(i + 1)), el("button", { className: "row", style: "border:0;padding:6px 0", onclick: () => s && openSong(s) }, el("span", {}, s ? s.t : "(song not in the list)", el("i", {}, s ? "  " + s.a : ""))),
+      el("span", { className: "acts" }, el("button", { "aria-label": "Move up", disabled: i === 0, onclick: () => mv(-1) }, "\u2191"), el("button", { "aria-label": "Move down", disabled: i === P.ids.length - 1, onclick: () => mv(1) }, "\u2193"), el("button", { "aria-label": "Take out of path", onclick: () => { P.ids.splice(i, 1); keep(); } }, "\u00d7"))); });
+  const q = el("input", { type: "search", id: "path-find", placeholder: "Add a song: type its name or artist", autocomplete: "off" }), res = el("div", { className: "results", hidden: true });
+  q.setAttribute("aria-label", "Find a song to add");
+  q.oninput = () => { const f = found(q.value).slice(0, 8); res.hidden = !q.value.trim(); res.replaceChildren(...(f.length ? f.map(s => el("button", { className: "row", onclick: () => { P.ids.push(s.id); keep(); setTimeout(() => { const n = $("path-find"); if (n) n.focus(); }, 0); } }, el("span", {}, s.t, el("i", {}, "  " + s.a)))) : [el("p", { className: "dim", style: "margin:0;padding:12px" }, "No song or artist matches that.")])); };
+  let sure = false; const del = el("button", { onclick: () => { if (!sure) { sure = true; del.textContent = "Tap again to delete"; return; } paths = paths.filter(x => x !== P); dropPath(P.id); build2(); pathsSheet(); } }, "Delete path");
+  sheet(el("h2", {}, el("span", { className: "swatch", style: "background:" + pathCol(P) }), P.name), el("div", { className: "wrap" }, nm),
+    el("label", { style: "display:flex;gap:10px;align-items:center;min-height:44px" }, loop, "Loops back to the start"),
+    P.ids.length ? el("div", { className: "results", style: "max-height:none" }, list) : el("p", { className: "dim" }, "No songs yet. Add the first one below, or use Add to path on any song."),
+    q, res, el("div", { className: "wrap" }, el("button", { onclick: () => pathsSheet() }, "All paths"), P.ids.length ? el("button", { onclick: () => { const L = P.ids.map(id => byId.get(id)).filter(Boolean); if (V3.on) frameList3(L); glide(box(d3.min(L, s => s.x) - 60, d3.max(L, s => s.x) + 60, d3.min(L, s => s.y) - 60, d3.max(L, s => s.y) + 60, 3)); } }, "Show on map") : null, spPathBtn(P), del));
+  if (fresh) setTimeout(() => { const n = $(P.ids.length ? "path-find" : "path-name"); if (n) { n.focus(); if (!P.ids.length) n.select(); } }, 0);
+  draw();
+}
+$("bPaths").onclick = () => pathsSheet();
+/* Key: what every colour on the map means. */
+$("bKey").onclick = () => {
+  sel = null; openPathId = null; litHub = null;
+  const row = (mark, text, dim) => el("div", { className: "keyrow" }, mark, el("span", { className: dim ? "dim" : "" }, text));
+  const dot = c => el("span", { className: "swatch", style: "background:" + c });
+  const line = (c, dash) => el("span", { className: "keyline", style: dash ? "background:repeating-linear-gradient(90deg," + c + " 0 6px,transparent 6px 10px)" : "background:" + c });
+  const ring = (c, fill) => el("span", { className: "ring", style: "border-color:" + c + ";background:" + fill });
+  const names = { own: "Your links", path: "Paths (each path has its own colour, with arrows)", tag: "Tags", album: "Same album", artist: "Same artist", genre: V3.on ? "Genre (in 3D, each line takes its genre’s colour)" : "Genre", mood: "Mood", added: "Order added" };
+  const fams = [...famColors].sort((a, b) => d3.hcl(a[1]).h - d3.hcl(b[1]).h);
+  const kids = [el("h2", {}, "Key")];
+  if (groups.length) kids.push(el("p", {}, "Territories are on, so each song takes its territory\u2019s colour. Turn territories off in View to colour by genre."));
+  else {
+    kids.push(el("div", { className: "group" }, el("h3", {}, "Songs"),
+      el("p", { className: "dim" }, "A dot\u2019s colour is the genre family of its first genre. Families that share songs and artists get neighbouring colours, so similar music looks similar. Sub-genres are lighter shades of their family."),
+      el("div", { className: "group", style: "gap:2px" }, fams.map(([t, c]) => row(dot(c), t + " \u00b7 " + (famAll.get(t) || 0) + ((famAll.get(t) || 0) === 1 ? " song" : " songs"))))));
+    if (hubMode()) kids.push(el("div", { className: "group" }, el("h3", {}, "Hubs"),
+      row(dot(fams[0] ? fams[0][1] : COL.genre), "Genre hub: its family\u2019s colour"),
+      row(ring(COL.tag, "#777"), "Tag hub: green ring"), row(ring(COL.album, "#777"), "Album hub: blue ring"), row(ring(COL.artist, "#777"), "Artist hub: violet ring"),
+      el("p", { className: "dim" }, "Tag, album and artist hubs are filled with the family most common among their songs. Bigger hubs hold more songs.")));
+  }
+  kids.push(el("div", { className: "group" }, el("h3", {}, "Lines"),
+    KINDS.filter(k => view.lines[k] || (hubMode() && HUBKINDS.includes(k) && W8(k) > 0)).map(k => row(line(COL[k]), names[k])),
+    hubMode() ? row(line(COL.genre, true), "Family (dashed): a sub-genre to its parent genre") : null, hubMode() ? row(line(COL.artist, true), "Family (dashed): an album to the artist who made it") : null,
+    row(dot(COL.own), "A cyan outline on a dot: a song with your own links"), el("p", { className: "dim" }, "Open a song or hub to light up what it connects to; everything else dims.")));
+  sheet(...kids);
+};
+
+/* ---------- go ---------- */
+$("b3d").onclick = () => set3(!V3.on); $("bSpin").onclick = () => setSpin(!V3.spin); $("bReset").onclick = resetView;
+setSpin(view.spin3 !== false); if (view.d3d) set3(true, true);
+window.__fate = { get songs() { return songs; }, get paths() { return paths; }, openSong: s => openSong(s), $ };
+/* spark // FATE player: Spotify controls (Authorization Code with PKCE, no secret). Needs Spotify Premium. */
+{
+  const CID = "72f61d67a1274f6bb4c97d053ef0c309", RED = location.origin + location.pathname, KEY = "fate-sp1";
+  const SCOPES = "user-read-playback-state user-modify-playback-state user-read-currently-playing";
+  let tok = null; try { tok = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+  const store = t => { tok = t; try { t ? localStorage.setItem(KEY, JSON.stringify(t)) : localStorage.removeItem(KEY); } catch (e) {} };
+  const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  async function login() {
+    const v = b64u(crypto.getRandomValues(new Uint8Array(48)));
+    sessionStorage.setItem("fate-sp-v", v);
+    const ch = b64u(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)));
+    location.href = "https://accounts.spotify.com/authorize?" + new URLSearchParams({ client_id: CID, response_type: "code", redirect_uri: RED, scope: SCOPES, code_challenge_method: "S256", code_challenge: ch });
+  }
+  async function tokenCall(params) {
+    const r = await fetch("https://accounts.spotify.com/api/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: CID, ...params }) });
+    if (!r.ok) throw new Error("token " + r.status);
+    const j = await r.json();
+    store({ at: j.access_token, rt: j.refresh_token || tok?.rt, exp: Date.now() + j.expires_in * 1000 });
+  }
+  async function fresh() {
+    if (!tok) return false;
+    if (Date.now() > tok.exp - 60000) { try { await tokenCall({ grant_type: "refresh_token", refresh_token: tok.rt }); } catch (e) { store(null); paintBar(); return false; } }
+    return true;
+  }
+  async function api(method, path, body, again) {
+    if (!await fresh()) { toast("Connect Spotify first"); return { ok: false, status: 0 }; }
+    const r = await fetch("https://api.spotify.com/v1" + path, { method, headers: { Authorization: "Bearer " + tok.at, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    if (r.status === 401 && !again) { tok.exp = 0; return api(method, path, body, true); }
+    let j = null; if (r.status !== 204) { try { j = await r.json(); } catch (e) {} }
+    return { ok: r.ok, status: r.status, j };
+  }
+  const why = res => res.status === 403 ? "Spotify said no (this needs Premium, and your account added to the app)" : res.status === 429 ? "Spotify says slow down; try again in a moment" : "Spotify didn’t accept that (" + res.status + ")";
+  async function send(method, path, body) {
+    let res = await api(method, path, body);
+    if (res.status === 404) {
+      const d = await api("GET", "/me/player/devices");
+      const list = d.j?.devices || [], dev = list.find(x => x.is_active) || list.find(x => x.type === "Smartphone") || list[0];
+      if (!dev) { toast("Open Spotify on your phone or computer first, then try again"); return false; }
+      res = await api(method, path + (path.includes("?") ? "&" : "?") + "device_id=" + dev.id, body);
+    }
+    if (!res.ok && res.status) { toast(why(res)); return false; }
+    setTimeout(poll, 700);
+    return res.ok;
+  }
+  const playable = list => list.filter(s => s && s.sp).slice(0, 200);
+  async function playList(list, label) {
+    const L = playable(list); if (!L.length) { toast("None of these are on Spotify"); return; }
+    if (await send("PUT", "/me/player/play", { uris: L.map(s => "spotify:track:" + s.id) })) { follow = true; auto = "*"; paintBar(); toast(label || "Playing"); }
+  }
+  function nearby(s, n) { return songs.filter(o => o.sp && o.x != null).map(o => [o, (o.x - s.x) ** 2 + (o.y - s.y) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, n).map(a => a[0]); }
+  window.spSong = s => !s.sp ? null : [
+    tok ? el("button", { className: "main", onclick: () => playList([s], "Playing " + s.t) }, "Play") : null,
+    tok ? el("button", { onclick: () => playList([s, ...nearby(s, 30).filter(o => o !== s)], "Playing " + s.t + ", then its neighbours") }, "Play nearby") : null,
+    tok ? el("button", { onclick: async () => { if (await send("POST", "/me/player/queue?uri=" + encodeURIComponent("spotify:track:" + s.id))) toast("Queued " + s.t); } }, "Queue") : null,
+    el("a", { href: "https://open.spotify.com/track/" + s.id, target: "_blank", rel: "noopener", style: "color:var(--own);align-self:center" }, "Open in Spotify")];
+  window.spPathBtn = P => tok && P.ids.length ? el("button", { className: "main", onclick: () => playList(P.ids.map(id => byId.get(id)), "Playing " + P.name) }, "Play path") : null;
+
+  /* now playing */
+  let follow = true, now = null, auto = null, timer = null;
+  const bar = document.createElement("div"); bar.id = "sp"; bar.className = "wrap"; bar.style.cssText = "align-items:center;gap:6px;pointer-events:auto";
+  document.querySelector(".top").appendChild(bar);
+  function paintBar() {
+    if (!tok) { bar.replaceChildren(el("button", { className: "main", onclick: login }, "Connect Spotify")); return; }
+    const s = now && byId.get(now.id);
+    bar.replaceChildren(
+      el("button", { "aria-label": "Previous", onclick: () => send("POST", "/me/player/previous") }, "⏮"),
+      el("button", { "aria-label": now?.playing ? "Pause" : "Play", onclick: () => send("PUT", "/me/player/" + (now?.playing ? "pause" : "play")) }, now?.playing ? "⏸" : "▶"),
+      el("button", { "aria-label": "Next", onclick: () => send("POST", "/me/player/next") }, "⏭"),
+      el("button", { "aria-pressed": String(follow), title: "Move the map to whatever is playing", onclick: () => { follow = !follow; paintBar(); if (follow && s) go(s); } }, "Follow"),
+      now ? el("button", { className: "row", style: "border:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;text-align:left", title: now.name, onclick: () => s ? (openSong(s), showOnMap(s)) : toast("Not on the map") }, now.name + " · " + now.artist + (s ? "" : " (not on map)")) : el("span", { className: "dim" }, "Nothing playing"));
+  }
+  function go(s) { auto = s.id; openSong(s); showOnMap(s); }
+  async function poll() {
+    clearTimeout(timer); timer = setTimeout(poll, document.hidden ? 20000 : 5000);
+    if (!tok || document.hidden || !songs.length) return;
+    const r = await api("GET", "/me/player/currently-playing"); if (!r.ok && r.status !== 204) return;
+    const it = r.j?.item, was = now?.id;
+    now = it ? { id: it.id, name: it.name, artist: (it.artists || []).map(a => a.name).join(", "), playing: !!r.j.is_playing } : null;
+    paintBar();
+    if (now && now.id !== was && follow) {
+      const s = byId.get(now.id); if (!s) return;
+      const sheetOpen = !$("sheet").hidden, mine = auto === "*" || (sel && sel.id === auto);
+      if (!sheetOpen || mine) go(s); else toast("Now playing: " + s.t);
+    }
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+  (async () => {
+    const q = new URLSearchParams(location.search), code = q.get("code");
+    if (code || q.get("error")) {
+      history.replaceState(null, "", location.pathname + location.hash);
+      if (code) { try { await tokenCall({ grant_type: "authorization_code", code, redirect_uri: RED, code_verifier: sessionStorage.getItem("fate-sp-v") || "" }); toast("Spotify connected"); } catch (e) { toast("Spotify login didn’t finish. Try Connect again."); } }
+      else toast("Spotify login was cancelled");
+    }
+    paintBar(); poll();
+  })();
+  $("bLoad").hidden = true;
+}
+
+size(); load();
+})();
+</script>
+
+</body></html>
