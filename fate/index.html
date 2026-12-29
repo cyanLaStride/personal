@@ -1489,6 +1489,7 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
   const playable = list => list.filter(s => s && s.sp).slice(0, 200);
   async function playList(list, label) {
     const L = playable(list); if (!L.length) { toast("None of these are on Spotify"); return; }
+    WK = null;
     if (await send("PUT", "/me/player/play", { uris: L.map(s => "spotify:track:" + s.id) })) { follow = true; auto = "*"; paintBar(); toast(label || "Playing"); }
   }
   /* Nearby by connections: a walk where each next song is linked to the last one (through any counted connection kind),
@@ -1505,22 +1506,43 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
     }
     return out;
   }
-  function walk(s, n, skip) {
-    const used = new Set([s]), list = [s];
-    while (list.length < n) {
-      let cand = null;
-      for (let i = list.length - 1; i >= 0 && !cand; i--) { const r = reach(list[i], used, skip + 1); if (r.size) cand = r; }
-      if (!cand) break;
-      let t = Math.random() * [...cand.values()].reduce((a, b) => a + b, 0), pick = null;
-      for (const [o, w] of cand) { pick = o; if ((t -= w) <= 0) break; }
-      used.add(pick); list.push(pick);
-    }
-    return list;
+  /* One step of the endless walk: the next song after hist's last, never one already used. */
+  function stepLinks(hist, used, skip) {
+    let cand = null;
+    for (let i = hist.length - 1; i >= 0 && !cand; i--) { const r = reach(hist[i], used, skip + 1); if (r.size) cand = r; }
+    if (!cand) return null;
+    let t = Math.random() * [...cand.values()].reduce((a, b) => a + b, 0), pick = null;
+    for (const [o, w] of cand) { pick = o; if ((t -= w) <= 0) break; }
+    return pick;
+  }
+  const stepDist = (hist, used) => { const c = hist[hist.length - 1]; let best = null, bd = Infinity; for (const o of songs) if (o.sp && o.x != null && !used.has(o)) { const d = (o.x - c.x) ** 2 + (o.y - c.y) ** 2; if (d < bd) { bd = d; best = o; } } return best; };
+  /* Endless walk, one song queued ahead: when the queued song starts, the next one is picked and queued. */
+  let WK = null;
+  async function queueNext() {
+    if (!WK) return;
+    const n = WK.mode === "links" ? stepLinks(WK.hist, WK.used, WK.skip) : stepDist(WK.hist, WK.used);
+    if (!n) { WK = null; paintBar(); toast("The walk ran out of unplayed songs"); return; }
+    WK.used.add(n); WK.next = n;
+    if (!await send("POST", "/me/player/queue?uri=" + encodeURIComponent("spotify:track:" + n.id))) { WK = null; paintBar(); }
+  }
+  async function startWalk(s) {
+    WK = null;
+    if (!await send("PUT", "/me/player/play", { uris: ["spotify:track:" + s.id] })) return;
+    follow = true; auto = "*";
+    WK = { mode: opt.mode, skip: opt.skip, hist: [s], used: new Set([s]), next: null, t0: Date.now() };
+    paintBar(); toast("Walking from " + s.t + (opt.mode === "links" ? " along its connections" : " to its neighbours"));
+    await queueNext();
+  }
+  function walkSeen(m) {
+    if (!WK) return;
+    if (WK.next && m === WK.next) { WK.hist.push(m); WK.next = null; paintBar(); queueNext(); return; }
+    if (m === WK.hist[WK.hist.length - 1] || Date.now() - WK.t0 < 8000) return;
+    WK = null; paintBar(); toast("Walk ended (something else is playing)");
   }
   function nearby(s, n) { return songs.filter(o => o.sp && o.x != null).map(o => [o, (o.x - s.x) ** 2 + (o.y - s.y) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, n).map(a => a[0]); }
   window.spSong = s => !s.sp ? null : [
     tok ? el("button", { className: "main", onclick: () => playList([s], "Playing " + s.t) }, "Play") : null,
-    tok ? el("button", { onclick: () => playList(opt.mode === "links" ? walk(s, 30, opt.skip) : [s, ...nearby(s, 30).filter(o => o !== s)], "Playing " + s.t + (opt.mode === "links" ? ", then along its connections" : ", then its neighbours")) }, "Play nearby") : null,
+    tok ? el("button", { onclick: () => startWalk(s) }, "Play nearby") : null,
     tok ? nearOpts() : null,
     tok ? el("button", { onclick: async () => { if (await send("POST", "/me/player/queue?uri=" + encodeURIComponent("spotify:track:" + s.id))) toast("Queued " + s.t); } }, "Queue") : null,
     el("a", { href: "https://open.spotify.com/track/" + s.id, target: "_blank", rel: "noopener", style: "color:var(--own);align-self:center" }, "Open in Spotify")];
@@ -1541,12 +1563,13 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
   function paintBar() {
     if (!tok) { bar.replaceChildren(el("button", { className: "main", onclick: login }, "Connect Spotify")); return; }
     const s = now && byId.get(now.id);
-    bar.replaceChildren(
+    bar.replaceChildren(...[
       el("button", { "aria-label": "Previous", onclick: () => send("POST", "/me/player/previous") }, "⏮"),
       el("button", { "aria-label": now?.playing ? "Pause" : "Play", onclick: () => send("PUT", "/me/player/" + (now?.playing ? "pause" : "play")) }, now?.playing ? "⏸" : "▶"),
       el("button", { "aria-label": "Next", onclick: () => send("POST", "/me/player/next") }, "⏭"),
+      WK ? el("button", { "aria-pressed": "true", title: "Stop adding songs to the walk", onclick: () => { WK = null; paintBar(); toast("Walk stopped (the song already queued will still play)"); } }, "Walk \u00d7") : null,
       el("button", { "aria-pressed": String(follow), title: "Move the map to whatever is playing", onclick: () => { follow = !follow; paintBar(); if (follow && s) go(s); } }, "Follow"),
-      now ? el("button", { className: "row", style: "border:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;text-align:left", title: now.name, onclick: () => s ? (openSong(s), showOnMap(s)) : toast("Not on the map") }, now.name + " · " + now.artist + (s ? "" : " (not on map)")) : el("span", { className: "dim" }, "Nothing playing"));
+      now ? el("button", { className: "row", style: "border:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;text-align:left", title: now.name, onclick: () => s ? (openSong(s), showOnMap(s)) : toast("Not on the map") }, now.name + " · " + now.artist + (s ? "" : " (not on map)")) : el("span", { className: "dim" }, "Nothing playing")].filter(Boolean));
   }
   /* Spotify sometimes plays a different copy of a song (another release, region or remaster) under another id. Match by id, the id it was relinked from, then title + artist. */
   const norm = t => String(t || "").toLowerCase().replace(/\s*[-\u2013(\[].*?(remaster|version|edit|mix|explicit|mono|stereo|live|deluxe|feat\.?|with ).*$/, "").replace(/\(feat[^)]*\)/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -1567,6 +1590,7 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
     const m = onMap(it);
     now = it ? { id: m ? m.id : it.id, name: it.name, artist: (it.artists || []).map(a => a.name).join(", "), playing: !!r.j.is_playing } : null;
     paintBar();
+    if (WK && it) walkSeen(m);
     if (now && now.id !== was && follow) {
       const s = byId.get(now.id); if (!s) return;
       const sheetOpen = !$("sheet").hidden, mine = auto === "*" || (sel && sel.id === auto);
