@@ -843,6 +843,7 @@ function paint() {
   const OP = paths.find(p => p.id === openPathId);
   if (OP) { ctx.font = "600 11px Inter, system-ui, sans-serif"; OP.ids.forEach((id, i) => { const s = byId.get(id); if (!s) return; const x = X(s) + rr + 7, y = Y(s) - rr - 5; ctx.fillStyle = pathCol(OP); ctx.beginPath(); ctx.arc(x, y, 8, 0, 7); ctx.fill(); ctx.fillStyle = COL.bg; ctx.fillText(String(i + 1), x, y + 4); }); ctx.font = "12px Inter, system-ui, sans-serif"; }
   if (view.lines.own) for (const e of edges) if (e.kind === "own" && e.note && (e.source === focus || e.target === focus || T.k > 1.6)) put(e.note.slice(0, 34), (X(e.source) + X(e.target)) / 2, (Y(e.source) + Y(e.target)) / 2, COL.own);
+  window.__walkPaint && window.__walkPaint(false);
 }
 function short(t, w) { if (ctx.measureText(t).width <= w) return t; while (t.length > 2 && ctx.measureText(t + "\u2026").width > w) t = t.slice(0, -1); return t.trimEnd() + "\u2026"; }
 function size() { W = innerWidth; H = innerHeight; const dpr = Math.min(2, devicePixelRatio || 1); canvas.width = W * dpr; canvas.height = H * dpr; if (!touched && songs.length && songs[0].x != null) fit(); draw(); }
@@ -1113,6 +1114,7 @@ function paint3() {
   if (OP) { ctx.font = "600 11px Inter, system-ui, sans-serif"; ctx.globalAlpha = 1; OP.ids.forEach((id, i) => { const s = byId.get(id); if (!ok(s)) return; const x = s.sx + rad(s) + 7, y = s.sy - rad(s) - 5; ctx.fillStyle = pathCol(OP); ctx.beginPath(); ctx.arc(x, y, 8, 0, 7); ctx.fill(); ctx.fillStyle = COL.bg; ctx.fillText(String(i + 1), x, y + 4); }); }
   if (view.lines.own && focus) { ctx.font = "12px Inter, system-ui, sans-serif"; for (const e of edges) if (e.kind === "own" && e.note && (e.source === focus || e.target === focus) && ok(e.source) && ok(e.target)) put(e.note.slice(0, 34), (e.source.sx + e.target.sx) / 2, (e.source.sy + e.target.sy) / 2, COL.own, 1); }
   ctx.globalAlpha = 1; ctx.font = "12px Inter, system-ui, sans-serif";
+  window.__walkPaint && window.__walkPaint(true);
   if (spinning() || V3.anim || V3.alpha > .004) run3();
 }
 
@@ -1528,7 +1530,7 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
         if (!n) { if (!WK.ahead.length) { WK = null; paintBar(); toast("The walk ran out of unplayed songs"); } return; }
         WK.used.add(n);
         if (!await send("POST", "/me/player/queue?uri=" + encodeURIComponent("spotify:track:" + n.id))) { WK = null; paintBar(); return; }
-        if (WK) WK.ahead.push(n);
+        if (WK) { WK.ahead.push(n); draw(); }
       }
     } finally { filling = false; }
   }
@@ -1578,6 +1580,7 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
       WK ? el("button", { "aria-pressed": "true", title: "Stop adding songs to the walk", onclick: () => { WK = null; paintBar(); toast("Walk stopped (the song already queued will still play)"); } }, "Walk \u00d7") : null,
       el("button", { "aria-pressed": String(follow), title: "Move the map to whatever is playing", onclick: () => { follow = !follow; paintBar(); if (follow && s) go(s); } }, "Follow"),
       now ? el("button", { className: "row", style: "border:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;text-align:left", title: now.name, onclick: () => s ? (openSong(s), showOnMap(s)) : toast("Not on the map") }, now.name + " · " + now.artist + (s ? "" : " (not on map)")) : el("span", { className: "dim" }, "Nothing playing")].filter(Boolean));
+    draw();
   }
   /* Spotify sometimes plays a different copy of a song (another release, region or remaster) under another id. Match by id, the id it was relinked from, then title + artist. */
   const norm = t => String(t || "").toLowerCase().replace(/\s*[-\u2013(\[].*?(remaster|version|edit|mix|explicit|mono|stereo|live|deluxe|feat\.?|with ).*$/, "").replace(/\(feat[^)]*\)/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -1589,6 +1592,21 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
     const L = named.get(norm(it.name)) || [], arts = (it.artists || []).map(a => norm(a.name));
     return L.find(o => arts.some(a => norm(o.a).includes(a))) || (L.length === 1 ? L[0] : null);
   }
+  /* Draw the walk on the map: played songs joined by a solid line, the queued ones dashed and numbered. */
+  const WCOL = "#ffffff";
+  window.__walkPaint = d3mode => {
+    if (!WK) return;
+    const at = s => d3mode ? (s.sx != null ? [s.sx, s.sy] : null) : [T.applyX(s.x), T.applyY(s.y)];
+    const line = (list, dash, alpha, w) => { ctx.save(); ctx.strokeStyle = WCOL; ctx.globalAlpha = alpha; ctx.lineWidth = w; ctx.shadowColor = "#000"; ctx.shadowBlur = 4; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.setLineDash(dash); ctx.beginPath(); let on = false; for (const s of list) { const p = at(s); if (!p) { on = false; continue; } on ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); on = true; } ctx.stroke(); ctx.restore(); };
+    const cur = WK.hist[WK.hist.length - 1];
+    line(WK.hist, [], .9, 3);
+    line([cur, ...WK.ahead], [6, 6], .75, 2.2);
+    ctx.save(); ctx.font = "600 11px Inter, system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    WK.hist.forEach(s => { const p = at(s); if (!p) return; ctx.fillStyle = WCOL; ctx.globalAlpha = .9; ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, 7); ctx.fill(); });
+    WK.ahead.forEach((s, i) => { const p = at(s); if (!p) return; ctx.globalAlpha = 1; ctx.fillStyle = COL.bg; ctx.strokeStyle = WCOL; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p[0], p[1], 8, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = WCOL; ctx.fillText(String(i + 1), p[0], p[1] + .5); });
+    const p = at(cur); if (p) { ctx.globalAlpha = 1; ctx.strokeStyle = WCOL; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p[0], p[1], 12, 0, 7); ctx.stroke(); }
+    ctx.restore();
+  };
   function go(s) { auto = s.id; openSong(s); showOnMap(s); }
   async function poll() {
     clearTimeout(timer); timer = setTimeout(poll, document.hidden ? 20000 : 5000);
