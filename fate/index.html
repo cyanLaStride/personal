@@ -1488,11 +1488,40 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
     setTimeout(poll, 700);
     return res.ok;
   }
-  const playable = list => list.filter(s => s && s.sp).slice(0, 200);
-  async function playList(list, label) {
-    const L = playable(list); if (!L.length) { toast("None of these are on Spotify"); return; }
-    WK = null;
-    if (await send("PUT", "/me/player/play", { uris: L.map(s => "spotify:track:" + s.id) })) { follow = true; auto = "*"; paintBar(); toast(label || "Playing"); }
+
+  /* ---------- local files: songs not on Spotify, played by the page itself from files kept in this browser (IndexedDB) ---------- */
+  const idb = new Promise((res, rej) => { try { const r = indexedDB.open("fate-local", 1); r.onupgradeneeded = () => r.result.createObjectStore("f"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } });
+  const tx = (mode, fn) => idb.then(db => new Promise((res, rej) => { const t = db.transaction("f", mode), q = fn(t.objectStore("f")); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
+  let localHave = new Set();
+  tx("readonly", st => st.getAllKeys()).then(k => { localHave = new Set(k || []); }).catch(() => {});
+  async function putLocal(s, file) { await tx("readwrite", st => st.put({ blob: file, name: file.name || "" }, s.id)); localHave.add(s.id); try { navigator.storage?.persist?.(); } catch (e) {} }
+  const canPlay = o => o && (o.sp || localHave.has(o.id));
+  const AU = new Audio(); AU.preload = "auto"; let AUurl = null, AUsong = null;
+  const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
+  /* Phones only let a page start audio after a tap, so the first tap on any play button wakes the player up. */
+  function unlock() { if (AUsong || AU.dataset.unlocked) return; AU.dataset.unlocked = 1; AU.src = SILENT; AU.play().then(() => AU.pause()).catch(() => {}); }
+  async function playLocal(s) {
+    const rec = await tx("readonly", st => st.get(s.id)).catch(() => null);
+    if (!rec || !rec.blob) { toast("No file for " + s.t + " on this device"); return false; }
+    if (AUurl) URL.revokeObjectURL(AUurl);
+    AUurl = URL.createObjectURL(rec.blob); AUsong = s; AU.src = AUurl;
+    try { await AU.play(); } catch (e) { toast("Tap play to start " + s.t); }
+    now = { id: s.id, name: s.t, artist: s.a, playing: !AU.paused, local: true }; paintBar();
+    if (follow) go(s);
+    return true;
+  }
+  const localOn = () => !!AUsong && !AU.ended && (!AU.paused || (WK && WK.where === "local"));
+  AU.addEventListener("ended", () => { if (AUsong) localEnded(); });
+  AU.addEventListener("play", () => { if (now?.local) { now.playing = true; paintBar(); } });
+  AU.addEventListener("pause", () => { if (now?.local) { now.playing = false; paintBar(); } });
+  const pauseSpotify = () => tok ? api("PUT", "/me/player/pause").catch(() => {}) : null;
+  function stopLocal() { if (AUsong) { AU.pause(); AUsong = null; } }
+
+  const playable = list => list.filter(canPlay);
+  async function playOne(s) {
+    unlock(); WK = null;
+    if (s.sp) { stopLocal(); if (await send("PUT", "/me/player/play", { uris: ["spotify:track:" + s.id] })) { follow = true; auto = "*"; paintBar(); toast("Playing " + s.t); } }
+    else { await pauseSpotify(); follow = true; auto = "*"; await playLocal(s); }
   }
   /* Nearby by connections: a walk where each next song is linked to the last one (through any counted connection kind),
      or at most `skip` songs away along links. If the walk is stuck, it steps back to the latest song that still has an unplayed neighbour. */
@@ -1503,12 +1532,11 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
     const best = new Map([[c, 1]]); let front = [c]; const out = new Map();
     for (let d = 1; d <= hops && front.length; d++) {
       const next = [];
-      for (const a of front) for (const [o, w] of nb(a)) { const sc = best.get(a) * w * (d > 1 ? .5 : 1); if (!(best.get(o) >= sc)) { if (!best.has(o)) next.push(o); best.set(o, sc); if (!used.has(o) && o.sp) out.set(o, Math.max(out.get(o) || 0, sc)); } }
+      for (const a of front) for (const [o, w] of nb(a)) { const sc = best.get(a) * w * (d > 1 ? .5 : 1); if (!(best.get(o) >= sc)) { if (!best.has(o)) next.push(o); best.set(o, sc); if (!used.has(o) && canPlay(o)) out.set(o, Math.max(out.get(o) || 0, sc)); } }
       front = next;
     }
     return out;
   }
-  /* One step of the endless walk: the next song after hist's last, never one already used. */
   function stepLinks(hist, used, skip) {
     let cand = null;
     for (let i = hist.length - 1; i >= 0 && !cand; i--) { const r = reach(hist[i], used, skip + 1); if (r.size) cand = r; }
@@ -1517,45 +1545,86 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
     for (const [o, w] of cand) { pick = o; if ((t -= w) <= 0) break; }
     return pick;
   }
-  const stepDist = (hist, used) => { const c = hist[hist.length - 1]; let best = null, bd = Infinity; for (const o of songs) if (o.sp && o.x != null && !used.has(o)) { const d = (o.x - c.x) ** 2 + (o.y - c.y) ** 2; if (d < bd) { bd = d; best = o; } } return best; };
-  /* Endless walk, one song queued ahead: when the queued song starts, the next one is picked and queued. */
-  let WK = null;
+  const stepDist = (hist, used) => { const c = hist[hist.length - 1]; let best = null, bd = Infinity; for (const o of songs) if (canPlay(o) && o.x != null && !used.has(o)) { const d = (o.x - c.x) ** 2 + (o.y - c.y) ** 2; if (d < bd) { bd = d; best = o; } } return best; };
+
+  /* The walk (also used for paths, with a fixed list). Keeps AHEAD songs picked. Spotify songs are put in Spotify's queue up to the
+     next local song; at a local song the page pauses Spotify and plays the file, then hands back to Spotify. */
+  let WK = null, filling = false, endT = null;
   const AHEAD = 5;
-  let filling = false;
+  async function sendPrefix() {
+    if (!WK || WK.where !== "sp") return;
+    for (const a of WK.ahead) { if (!a.sp) break; if (WK.sent.has(a)) continue; WK.sent.add(a); if (!await send("POST", "/me/player/queue?uri=" + encodeURIComponent("spotify:track:" + a.id))) { WK = null; paintBar(); return; } }
+  }
   async function queueNext() {
     if (!WK || filling) return; filling = true;
     try {
       while (WK && WK.ahead.length < AHEAD) {
-        const line = WK.hist.concat(WK.ahead), n = WK.mode === "links" ? stepLinks(line, WK.used, WK.skip) : stepDist(line, WK.used);
-        if (!n) { if (!WK.ahead.length) { WK = null; paintBar(); toast("The walk ran out of unplayed songs"); } return; }
-        WK.used.add(n);
-        if (!await send("POST", "/me/player/queue?uri=" + encodeURIComponent("spotify:track:" + n.id))) { WK = null; paintBar(); return; }
-        if (WK) { WK.ahead.push(n); draw(); }
+        let n = null;
+        if (WK.fixed) { while (WK.fixed.length && !n) { const o = WK.fixed.shift(); if (canPlay(o)) n = o; } }
+        else { const line = WK.hist.concat(WK.ahead); n = WK.mode === "links" ? stepLinks(line, WK.used, WK.skip) : stepDist(line, WK.used); }
+        if (!n) break;
+        WK.used.add(n); WK.ahead.push(n);
       }
+      draw(); await sendPrefix();
     } finally { filling = false; }
   }
-  async function startWalk(s) {
-    WK = null;
-    if (!await send("PUT", "/me/player/play", { uris: ["spotify:track:" + s.id] })) return;
+  function cur() { return WK && WK.hist[WK.hist.length - 1]; }
+  async function begin(first, rest, label) {
+    unlock(); clearTimeout(endT);
+    WK = { mode: opt.mode, skip: opt.skip, hist: [first], used: new Set([first]), ahead: [], sent: new Set(), fixed: rest, where: first.sp ? "sp" : "local", t0: Date.now() };
     follow = true; auto = "*";
-    WK = { mode: opt.mode, skip: opt.skip, hist: [s], used: new Set([s]), ahead: [], t0: Date.now() };
-    paintBar(); toast("Walking from " + s.t + (opt.mode === "links" ? " along its connections" : " to its neighbours"));
+    if (first.sp) { stopLocal(); if (!await send("PUT", "/me/player/play", { uris: ["spotify:track:" + first.id] })) { WK = null; paintBar(); return; } }
+    else { await pauseSpotify(); if (!await playLocal(first)) { WK = null; paintBar(); return; } }
+    paintBar(); toast(label);
     await queueNext();
   }
-  function walkSeen(m) {
-    if (!WK) return;
-    const k = WK.ahead.indexOf(m);
-    if (k >= 0) { WK.hist.push(...WK.ahead.splice(0, k + 1)); paintBar(); queueNext(); return; }
-    if (m === WK.hist[WK.hist.length - 1] || Date.now() - WK.t0 < 8000) return;
-    WK = null; paintBar(); toast("Walk ended (something else is playing)");
+  const startWalk = s => begin(s, null, "Walking from " + s.t + (opt.mode === "links" ? " along its connections" : " to its neighbours"));
+  function playList(list, label) { const L = playable(list); if (!L.length) { toast("None of these can be played here"); return; } begin(L[0], L.slice(1), label); }
+  /* hand over to the next song in the walk when it is a local one */
+  async function toLocal() {
+    clearTimeout(endT);
+    if (!WK || !WK.ahead.length || WK.ahead[0].sp) return;
+    const n = WK.ahead.shift(); WK.hist.push(n); WK.where = "local";
+    await pauseSpotify(); await playLocal(n); paintBar(); queueNext();
   }
-  function nearby(s, n) { return songs.filter(o => o.sp && o.x != null).map(o => [o, (o.x - s.x) ** 2 + (o.y - s.y) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, n).map(a => a[0]); }
-  window.spSong = s => !s.sp ? null : [
-    tok ? el("button", { className: "main", onclick: () => playList([s], "Playing " + s.t) }, "Play") : null,
-    tok ? el("button", { onclick: () => startWalk(s) }, "Play nearby") : null,
-    tok ? nearOpts() : null,
-    tok ? el("button", { onclick: async () => { if (await send("POST", "/me/player/queue?uri=" + encodeURIComponent("spotify:track:" + s.id))) toast("Queued " + s.t); } }, "Queue") : null,
-    el("a", { href: "https://open.spotify.com/track/" + s.id, target: "_blank", rel: "noopener", style: "color:var(--own);align-self:center" }, "Open in Spotify")];
+  async function localEnded() {
+    if (!WK) { AUsong = null; if (now?.local) { now.playing = false; paintBar(); } return; }
+    if (!WK.ahead.length) await queueNext();
+    const n = WK.ahead[0];
+    if (!n) { WK = null; AUsong = null; paintBar(); toast("The walk ran out of songs"); return; }
+    if (!n.sp) { WK.ahead.shift(); WK.hist.push(n); WK.where = "local"; await playLocal(n); paintBar(); queueNext(); return; }
+    WK.ahead.shift(); WK.hist.push(n); WK.where = "sp"; WK.sent = new Set(); WK.t0 = Date.now(); AUsong = null;
+    if (!await send("PUT", "/me/player/play", { uris: ["spotify:track:" + n.id] })) { WK = null; paintBar(); return; }
+    paintBar(); queueNext();
+  }
+  /* Spotify told us what it is playing (m is that song on the map, or null). */
+  function walkSeen(m, prog, dur) {
+    if (!WK || WK.where !== "sp") return;
+    const k = m ? WK.ahead.indexOf(m) : -1;
+    if (k >= 0) { WK.hist.push(...WK.ahead.splice(0, k + 1)); paintBar(); queueNext(); }
+    else if (m !== cur()) {
+      if (WK.ahead[0] && !WK.ahead[0].sp && Date.now() - WK.t0 > 8000) { toLocal(); return; }
+      if (Date.now() - WK.t0 < 8000) return;
+      WK = null; paintBar(); toast("Walk ended (something else is playing)"); return;
+    }
+    clearTimeout(endT);
+    if (WK && m === cur() && WK.ahead[0] && !WK.ahead[0].sp && dur) endT = setTimeout(toLocal, Math.max(0, dur - prog - 400));
+  }
+
+  window.spSong = s => {
+    if (!s.sp && !localHave.has(s.id)) return [el("span", { className: "dim", style: "align-self:center" }, "Not on Spotify."), fileFor(s, "Add its file")];
+    const go = !!(tok || !s.sp);
+    return [
+      go ? el("button", { className: "main", onclick: () => playOne(s) }, "Play") : null,
+      go ? el("button", { onclick: () => startWalk(s) }, "Play nearby") : null,
+      go ? nearOpts() : null,
+      tok && s.sp ? el("button", { onclick: async () => { if (await send("POST", "/me/player/queue?uri=" + encodeURIComponent("spotify:track:" + s.id))) toast("Queued " + s.t); } }, "Queue") : null,
+      s.sp ? el("a", { href: "https://open.spotify.com/track/" + s.id, target: "_blank", rel: "noopener", style: "color:var(--own);align-self:center" }, "Open in Spotify") : fileFor(s, "Change its file")];
+  };
+  function fileFor(s, label) {
+    const inp = el("input", { type: "file", accept: "audio/*", hidden: true, onchange: async () => { const f = inp.files[0]; if (!f) return; try { await putLocal(s, f); toast("Saved " + f.name + " for " + s.t); openSong(s); } catch (e) { toast("Couldn’t save that file here"); } } });
+    return el("label", { className: "file", style: "display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:6px;cursor:pointer" }, label, inp);
+  }
   function nearOpts() {
     const mode = el("select", { id: "near-mode", onchange: () => { opt.mode = mode.value; saveOpt(); sk.hidden = opt.mode !== "links"; } }, el("option", { value: "links" }, "by connections"), el("option", { value: "dist" }, "by map distance"));
     mode.value = opt.mode; mode.setAttribute("aria-label", "How Play nearby picks songs");
@@ -1564,22 +1633,45 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
     sk.hidden = opt.mode !== "links";
     return el("div", { className: "wrap", style: "align-items:center;width:100%" }, el("span", { className: "dim" }, "Nearby:"), mode, sk);
   }
-  window.spPathBtn = P => tok && P.ids.length ? el("button", { className: "main", onclick: () => playList(P.ids.map(id => byId.get(id)), "Playing " + P.name) }, "Play path") : null;
+  window.spPathBtn = P => P.ids.length && (tok || P.ids.some(id => localHave.has(id))) ? el("button", { className: "main", onclick: () => playList(P.ids.map(id => byId.get(id)), "Playing " + P.name) }, "Play path") : null;
+
+  /* The Local files panel: pick many files at once; they are matched to the map's local songs by file name. */
+  const fileKey = n => norm(String(n).replace(/\.[a-z0-9]{2,5}$/i, "").replace(/^\s*\d{1,3}\s*[-._)]?\s*/, ""));
+  function localSheet() {
+    const local = songs.filter(s => !s.sp).sort((a, b) => a.t.localeCompare(b.t));
+    const many = el("input", { type: "file", accept: "audio/*", multiple: true, hidden: true, onchange: async () => {
+      const files = [...many.files]; let got = 0; const free = local.filter(s => !localHave.has(s.id));
+      for (const f of files) {
+        const k = fileKey(f.name); let best = null, bs = 0;
+        for (const s of free) { const t = norm(s.t); if (t.length < 3 || !k.includes(t)) continue; const sc = t.length + (k.includes(norm(s.a)) ? 5 : 0); if (sc > bs) { bs = sc; best = s; } }
+        if (best) { try { await putLocal(best, f); free.splice(free.indexOf(best), 1); got++; } catch (e) {} }
+      }
+      toast("Matched " + got + " of " + files.length + " files"); localSheet();
+    } });
+    const have = local.filter(s => localHave.has(s.id)).length;
+    sheet(el("h2", {}, "Local files"),
+      el("p", { className: "dim" }, local.length + " songs on the map aren’t on Spotify. Give this device their files and the player plays them itself: in a walk or a path it pauses Spotify for them, then carries on. Files stay in this browser on this device only."),
+      el("p", {}, have + " of " + local.length + " have a file here."),
+      el("div", { className: "wrap" }, el("label", { className: "file", style: "display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border:1px solid var(--own);color:var(--own);border-radius:6px;cursor:pointer" }, "Choose music files…", many)),
+      el("p", { className: "dim" }, "Pick as many as you like at once; they’re matched by file name. Anything left over can be set one by one below."),
+      el("div", { className: "results", style: "max-height:none" }, local.map(s => el("div", { style: "display:flex;align-items:center;gap:8px;padding:2px 8px" }, el("button", { className: "row", style: "border:0;padding:6px 0;flex:1;text-align:left", onclick: () => openSong(s) }, el("span", {}, (localHave.has(s.id) ? "✓ " : "") + s.t, el("i", {}, "  " + s.a))), el("span", { style: "flex:none" }, fileFor(s, localHave.has(s.id) ? "Change" : "Choose"))))));
+  }
 
   /* now playing */
   let follow = true, now = null, auto = null, timer = null;
   const bar = document.createElement("div"); bar.id = "sp"; bar.className = "wrap"; bar.style.cssText = "align-items:center;gap:6px;pointer-events:auto";
   document.querySelector(".top").appendChild(bar);
   function paintBar() {
-    if (!tok) { bar.replaceChildren(el("button", { className: "main", onclick: login }, "Connect Spotify")); return; }
-    const s = now && byId.get(now.id);
+    const L = !!now?.local, s = now && byId.get(now.id), files = el("button", { title: "Play songs that aren’t on Spotify from files on this device", onclick: localSheet }, "Local files");
+    if (!tok && !L) { bar.replaceChildren(el("button", { className: "main", onclick: login }, "Connect Spotify"), files); draw(); return; }
     bar.replaceChildren(...[
-      el("button", { "aria-label": "Previous", onclick: () => send("POST", "/me/player/previous") }, "⏮"),
-      el("button", { "aria-label": now?.playing ? "Pause" : "Play", onclick: () => send("PUT", "/me/player/" + (now?.playing ? "pause" : "play")) }, now?.playing ? "⏸" : "▶"),
-      el("button", { "aria-label": "Next", onclick: () => send("POST", "/me/player/next") }, "⏭"),
-      WK ? el("button", { "aria-pressed": "true", title: "Stop adding songs to the walk", onclick: () => { WK = null; paintBar(); toast("Walk stopped (the song already queued will still play)"); } }, "Walk \u00d7") : null,
+      el("button", { "aria-label": "Previous", onclick: () => L ? (AU.currentTime = 0) : send("POST", "/me/player/previous") }, "⏮"),
+      el("button", { "aria-label": now?.playing ? "Pause" : "Play", onclick: () => L ? (AU.paused ? AU.play() : AU.pause()) : send("PUT", "/me/player/" + (now?.playing ? "pause" : "play")) }, now?.playing ? "⏸" : "▶"),
+      el("button", { "aria-label": "Next", onclick: () => L ? localEnded() : send("POST", "/me/player/next") }, "⏭"),
+      WK ? el("button", { "aria-pressed": "true", title: "Stop the walk", onclick: () => { WK = null; clearTimeout(endT); paintBar(); toast("Walk stopped (songs already in Spotify’s queue will still play)"); } }, "Walk ×") : null,
       el("button", { "aria-pressed": String(follow), title: "Move the map to whatever is playing", onclick: () => { follow = !follow; paintBar(); if (follow && s) go(s); } }, "Follow"),
-      now ? el("button", { className: "row", style: "border:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;text-align:left", title: now.name, onclick: () => s ? (openSong(s), showOnMap(s)) : toast("Not on the map") }, now.name + " · " + now.artist + (s ? "" : " (not on map)")) : el("span", { className: "dim" }, "Nothing playing")].filter(Boolean));
+      files,
+      now ? el("button", { className: "row", style: "border:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;text-align:left", title: now.name, onclick: () => s ? (openSong(s), showOnMap(s)) : toast("Not on the map") }, (L ? "♪ " : "") + now.name + " · " + now.artist + (s ? "" : " (not on map)")) : el("span", { className: "dim" }, "Nothing playing")].filter(Boolean));
     draw();
   }
   /* Spotify sometimes plays a different copy of a song (another release, region or remaster) under another id. Match by id, the id it was relinked from, then title + artist. */
@@ -1611,12 +1703,14 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
   async function poll() {
     clearTimeout(timer); timer = setTimeout(poll, document.hidden ? 20000 : 5000);
     if (!tok || document.hidden || !songs.length) return;
+    if (localOn()) return;
     const r = await api("GET", "/me/player/currently-playing?market=from_token"); if (!r.ok && r.status !== 204) return;
+    if (localOn()) return;
     const it = r.j?.item, was = now?.id;
     const m = onMap(it);
     now = it ? { id: m ? m.id : it.id, name: it.name, artist: (it.artists || []).map(a => a.name).join(", "), playing: !!r.j.is_playing } : null;
     paintBar();
-    if (WK && it) walkSeen(m);
+    if (WK && it) walkSeen(m, r.j.progress_ms || 0, it.duration_ms || 0);
     if (now && now.id !== was && follow) {
       const s = byId.get(now.id); if (!s) return;
       const sheetOpen = !$("sheet").hidden, mine = auto === "*" || (sel && sel.id === auto);
@@ -1633,6 +1727,7 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
     }
     paintBar(); poll();
   })();
+  window.__fateLocal = { putLocal, playList, has: id => localHave.has(id), canPlay, get WK() { return WK; }, get now() { return now; } };
   $("bLoad").hidden = true;
 }
 
