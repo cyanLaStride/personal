@@ -1441,7 +1441,7 @@ $("bKey").onclick = () => {
 /* ---------- go ---------- */
 $("b3d").onclick = () => set3(!V3.on); $("bSpin").onclick = () => setSpin(!V3.spin); $("bReset").onclick = resetView;
 setSpin(view.spin3 !== false); if (view.d3d) set3(true, true);
-window.__fate = { get songs() { return songs; }, get paths() { return paths; }, openSong: s => openSong(s), $ };
+window.__fate = { get songs() { return songs; }, get paths() { return paths; }, openSong: s => openSong(s), $, kinds: (a, b) => (adj.get(a.id) || []).filter(e => e.source === b || e.target === b).map(e => e.kind).join(",") || "skip/back" };
 /* spark // FATE player: Spotify controls (Authorization Code with PKCE, no secret). Needs Spotify Premium. */
 {
   const CID = "72f61d67a1274f6bb4c97d053ef0c309", RED = location.origin + location.pathname, KEY = "fate-sp1";
@@ -1491,12 +1491,47 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
     const L = playable(list); if (!L.length) { toast("None of these are on Spotify"); return; }
     if (await send("PUT", "/me/player/play", { uris: L.map(s => "spotify:track:" + s.id) })) { follow = true; auto = "*"; paintBar(); toast(label || "Playing"); }
   }
+  /* Nearby by connections: a walk where each next song is linked to the last one (through any counted connection kind),
+     or at most `skip` songs away along links. If the walk is stuck, it steps back to the latest song that still has an unplayed neighbour. */
+  const opt = (() => { try { return { mode: "links", skip: 0, ...JSON.parse(localStorage.getItem("fate-near") || "{}") }; } catch (e) { return { mode: "links", skip: 0 }; } })();
+  const saveOpt = () => { try { localStorage.setItem("fate-near", JSON.stringify(opt)); } catch (e) {} };
+  const nb = s => (adj.get(s.id) || []).filter(e => view.pull[e.kind]).map(e => [e.source === s ? e.target : e.source, (e.w || 1) * (view.wt[e.kind] ?? 1)]);
+  function reach(c, used, hops) {
+    const best = new Map([[c, 1]]); let front = [c]; const out = new Map();
+    for (let d = 1; d <= hops && front.length; d++) {
+      const next = [];
+      for (const a of front) for (const [o, w] of nb(a)) { const sc = best.get(a) * w * (d > 1 ? .5 : 1); if (!(best.get(o) >= sc)) { if (!best.has(o)) next.push(o); best.set(o, sc); if (!used.has(o) && o.sp) out.set(o, Math.max(out.get(o) || 0, sc)); } }
+      front = next;
+    }
+    return out;
+  }
+  function walk(s, n, skip) {
+    const used = new Set([s]), list = [s];
+    while (list.length < n) {
+      let cand = null;
+      for (let i = list.length - 1; i >= 0 && !cand; i--) { const r = reach(list[i], used, skip + 1); if (r.size) cand = r; }
+      if (!cand) break;
+      let t = Math.random() * [...cand.values()].reduce((a, b) => a + b, 0), pick = null;
+      for (const [o, w] of cand) { pick = o; if ((t -= w) <= 0) break; }
+      used.add(pick); list.push(pick);
+    }
+    return list;
+  }
   function nearby(s, n) { return songs.filter(o => o.sp && o.x != null).map(o => [o, (o.x - s.x) ** 2 + (o.y - s.y) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, n).map(a => a[0]); }
   window.spSong = s => !s.sp ? null : [
     tok ? el("button", { className: "main", onclick: () => playList([s], "Playing " + s.t) }, "Play") : null,
-    tok ? el("button", { onclick: () => playList([s, ...nearby(s, 30).filter(o => o !== s)], "Playing " + s.t + ", then its neighbours") }, "Play nearby") : null,
+    tok ? el("button", { onclick: () => playList(opt.mode === "links" ? walk(s, 30, opt.skip) : [s, ...nearby(s, 30).filter(o => o !== s)], "Playing " + s.t + (opt.mode === "links" ? ", then along its connections" : ", then its neighbours")) }, "Play nearby") : null,
+    tok ? nearOpts() : null,
     tok ? el("button", { onclick: async () => { if (await send("POST", "/me/player/queue?uri=" + encodeURIComponent("spotify:track:" + s.id))) toast("Queued " + s.t); } }, "Queue") : null,
     el("a", { href: "https://open.spotify.com/track/" + s.id, target: "_blank", rel: "noopener", style: "color:var(--own);align-self:center" }, "Open in Spotify")];
+  function nearOpts() {
+    const mode = el("select", { id: "near-mode", onchange: () => { opt.mode = mode.value; saveOpt(); sk.hidden = opt.mode !== "links"; } }, el("option", { value: "links" }, "by connections"), el("option", { value: "dist" }, "by map distance"));
+    mode.value = opt.mode; mode.setAttribute("aria-label", "How Play nearby picks songs");
+    const num = el("input", { type: "number", id: "near-skip", min: 0, max: 5, step: 1, value: opt.skip, style: "width:64px", onchange: () => { opt.skip = Math.max(0, Math.min(5, parseInt(num.value, 10) || 0)); num.value = opt.skip; saveOpt(); } });
+    const sk = el("label", { style: "display:flex;gap:6px;align-items:center", title: "How many songs it may skip over between connected songs. 0 = each next song links straight to the last." }, "skip", num);
+    sk.hidden = opt.mode !== "links";
+    return el("div", { className: "wrap", style: "align-items:center;width:100%" }, el("span", { className: "dim" }, "Nearby:"), mode, sk);
+  }
   window.spPathBtn = P => tok && P.ids.length ? el("button", { className: "main", onclick: () => playList(P.ids.map(id => byId.get(id)), "Playing " + P.name) }, "Play path") : null;
 
   /* now playing */
