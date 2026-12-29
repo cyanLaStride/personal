@@ -1518,24 +1518,32 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
   const stepDist = (hist, used) => { const c = hist[hist.length - 1]; let best = null, bd = Infinity; for (const o of songs) if (o.sp && o.x != null && !used.has(o)) { const d = (o.x - c.x) ** 2 + (o.y - c.y) ** 2; if (d < bd) { bd = d; best = o; } } return best; };
   /* Endless walk, one song queued ahead: when the queued song starts, the next one is picked and queued. */
   let WK = null;
+  const AHEAD = 5;
+  let filling = false;
   async function queueNext() {
-    if (!WK) return;
-    const n = WK.mode === "links" ? stepLinks(WK.hist, WK.used, WK.skip) : stepDist(WK.hist, WK.used);
-    if (!n) { WK = null; paintBar(); toast("The walk ran out of unplayed songs"); return; }
-    WK.used.add(n); WK.next = n;
-    if (!await send("POST", "/me/player/queue?uri=" + encodeURIComponent("spotify:track:" + n.id))) { WK = null; paintBar(); }
+    if (!WK || filling) return; filling = true;
+    try {
+      while (WK && WK.ahead.length < AHEAD) {
+        const line = WK.hist.concat(WK.ahead), n = WK.mode === "links" ? stepLinks(line, WK.used, WK.skip) : stepDist(line, WK.used);
+        if (!n) { if (!WK.ahead.length) { WK = null; paintBar(); toast("The walk ran out of unplayed songs"); } return; }
+        WK.used.add(n);
+        if (!await send("POST", "/me/player/queue?uri=" + encodeURIComponent("spotify:track:" + n.id))) { WK = null; paintBar(); return; }
+        if (WK) WK.ahead.push(n);
+      }
+    } finally { filling = false; }
   }
   async function startWalk(s) {
     WK = null;
     if (!await send("PUT", "/me/player/play", { uris: ["spotify:track:" + s.id] })) return;
     follow = true; auto = "*";
-    WK = { mode: opt.mode, skip: opt.skip, hist: [s], used: new Set([s]), next: null, t0: Date.now() };
+    WK = { mode: opt.mode, skip: opt.skip, hist: [s], used: new Set([s]), ahead: [], t0: Date.now() };
     paintBar(); toast("Walking from " + s.t + (opt.mode === "links" ? " along its connections" : " to its neighbours"));
     await queueNext();
   }
   function walkSeen(m) {
     if (!WK) return;
-    if (WK.next && m === WK.next) { WK.hist.push(m); WK.next = null; paintBar(); queueNext(); return; }
+    const k = WK.ahead.indexOf(m);
+    if (k >= 0) { WK.hist.push(...WK.ahead.splice(0, k + 1)); paintBar(); queueNext(); return; }
     if (m === WK.hist[WK.hist.length - 1] || Date.now() - WK.t0 < 8000) return;
     WK = null; paintBar(); toast("Walk ended (something else is playing)");
   }
