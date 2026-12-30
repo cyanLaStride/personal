@@ -80,8 +80,11 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--own); marg
 .list { max-height: 34vh; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
 .corner { position: fixed; z-index: 5; top: calc(10px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 8px; }
 .corner button { min-width: 56px; padding: 0 10px; }
-#flyPad { position: fixed; z-index: 5; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 8px; }
-#flyPad button { width: 56px; height: 48px; touch-action: none; user-select: none; -webkit-user-select: none; font-size: 18px; }
+.stick { position: fixed; z-index: 5; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); width: 116px; height: 116px; border-radius: 50%; box-sizing: border-box; background: rgba(255, 255, 255, .05); border: 2px solid var(--line); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.stick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: var(--fg); opacity: .3; pointer-events: none; }
+.stick.on i { opacity: .6; } .stick b { position: absolute; left: 0; right: 0; top: -20px; text-align: center; font: 600 11px Inter, system-ui, sans-serif; color: var(--fg); opacity: .5; pointer-events: none; }
+#stickL { left: max(16px, env(safe-area-inset-left, 0px)); } #stickR { right: max(16px, env(safe-area-inset-right, 0px)); }
+@media (min-width: 800px) { #sheet:not([hidden]) ~ #stickR { right: 376px; } }
 @media (max-width: 520px) { .top { right: 76px; } }
 @media (min-width: 800px) { #sheet:not([hidden]) ~ .corner { right: 376px; } }
 .toast { position: fixed; z-index: 12; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 6px; max-width: 80vw; }
@@ -109,7 +112,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--own); marg
   <button id="bKey">Key</button>
 </div>
 <div class="sheet" id="sheet" hidden></div>
-<div class="corner"><button id="b3d" aria-pressed="false" title="Show the map in 3D">3D</button><button id="bSpin" aria-pressed="false" title="Turn slowly" hidden>Spin</button><button id="bFly" aria-pressed="false" title="First-person: fly through the map instead of turning it" hidden>Fly</button><button id="bReset" title="Reset the view: whole map, facing front">Reset</button><button id="bNav" aria-pressed="false" title="Dragging only moves the view; songs stay where they are">Move only</button></div><div id="flyPad" hidden><button id="bFwd" title="Hold to fly forward" aria-label="Fly forward">&#9650;</button><button id="bBack" title="Hold to fly back" aria-label="Fly back">&#9660;</button></div>
+<div class="corner"><button id="b3d" aria-pressed="false" title="Show the map in 3D">3D</button><button id="bSpin" aria-pressed="false" title="Turn slowly" hidden>Spin</button><button id="bFly" aria-pressed="false" title="First-person: fly through the map instead of turning it" hidden>Fly</button><button id="bReset" title="Reset the view: whole map, facing front">Reset</button><button id="bNav" aria-pressed="false" title="Dragging only moves the view; songs stay where they are">Move only</button></div><div class="stick" id="stickL" hidden aria-label="Move stick"><b>move</b><i></i></div><div class="stick" id="stickR" hidden aria-label="Look stick"><b>look</b><i></i></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
@@ -1001,7 +1004,7 @@ function zoom3(ev) {
   /* Two fingers: pinch zooms and moving them together slides the map. */
   const two = se.touches && se.touches.length > 1;
   if (two) { const m = [(se.touches[0].clientX + se.touches[1].clientX) / 2, (se.touches[0].clientY + se.touches[1].clientY) / 2]; if (V3.mid) pan3(m[0] - V3.mid[0], m[1] - V3.mid[1]); V3.mid = m; } else V3.mid = null;
-  if (Math.abs(t.k - p.k) > 1e-9) { if (V3.fly) fly3(0, 0, Math.log(t.k / p.k) * V3.rad * 1.2); else V3.zoom = Math.max(.15, Math.min(60, V3.zoom * t.k / p.k)); }
+  if (Math.abs(t.k - p.k) > 1e-9) { if (V3.fly) { if (!se.touches) fly3(0, 0, Math.log(t.k / p.k) * V3.rad * 1.2); } else V3.zoom = Math.max(.15, Math.min(60, V3.zoom * t.k / p.k)); }
   else if (two) {}
   else if (se.shiftKey) pan3(t.x - p.x, t.y - p.y);
   else if (V3.fly) look3(t.x - p.x, t.y - p.y);
@@ -1015,13 +1018,17 @@ zoom.on("end.v3", () => { V3.mid = null; });
 /* Fly uses a perspective lens about 64 degrees across, so near things loom and far things shrink. */
 const flyF = m => m * .8;
 function eye3() { const D = V3.rad * 3.2, R = V3.R, c = V3.c; return [c[0] - D * R[6], c[1] - D * R[7], c[2] - D * R[8]]; }
-function look3(dx, dy) { const e = eye3(), fl = V3.F || flyF(frame3()[2]); turn3(-Math.atan(2 * dx / fl), Math.atan(2 * dy / fl)); const D = V3.rad * 3.2, R = V3.R; V3.c = [e[0] + D * R[6], e[1] + D * R[7], e[2] + D * R[8]]; V3.touched = true; V3.anim = null; draw(); }
+function look3(dx, dy) { const fl = V3.F || flyF(frame3()[2]); lookA(Math.atan(2 * dx / fl), Math.atan(2 * dy / fl)); }
+function lookA(ax, ay) { const e = eye3(); turn3(-ax, ay); const D = V3.rad * 3.2, R = V3.R; V3.c = [e[0] + D * R[6], e[1] + D * R[7], e[2] + D * R[8]]; V3.touched = true; V3.anim = null; draw(); }
 function fly3(right, up, fwd) { const R = V3.R, c = V3.c; V3.c = [0, 1, 2].map(k => c[k] + right * R[k] - up * R[3 + k] + fwd * R[6 + k]); V3.touched = true; V3.anim = null; draw(); }
-const flyKeys = new Set(); let flyHeld = 0, flyRaf = 0, flyT = 0;
+const flyKeys = new Set(), stick = { L: [0, 0], R: [0, 0] }; let flyRaf = 0, flyT = 0;
+const stickOn = () => stick.L.some(Boolean) || stick.R.some(Boolean);
 const FLYK = { w: [0, 0, 1], arrowup: [0, 0, 1], s: [0, 0, -1], arrowdown: [0, 0, -1], a: [-1, 0, 0], arrowleft: [-1, 0, 0], d: [1, 0, 0], arrowright: [1, 0, 0], e: [0, 1, 0], q: [0, -1, 0] };
 function flyLoop(t) {
-  flyRaf = 0; if (!V3.on || !V3.fly || (!flyKeys.size && !flyHeld)) { flyT = 0; return; }
-  const dt = flyT ? Math.min(.05, (t - flyT) / 1000) : .016; flyT = t; const v = [0, 0, flyHeld];
+  flyRaf = 0; if (!V3.on || !V3.fly || (!flyKeys.size && !stickOn())) { flyT = 0; return; }
+  const dt = flyT ? Math.min(.05, (t - flyT) / 1000) : .016; flyT = t; const v = [stick.L[0], 0, -stick.L[1]];
+  /* Look stick: squared so small pushes turn gently. */
+  const [lx, ly] = stick.R; if (lx || ly) lookA(lx * Math.abs(lx) * 2.2 * dt, ly * Math.abs(ly) * 1.6 * dt);
   flyKeys.forEach(k => { if (FLYK[k]) FLYK[k].forEach((x, i) => v[i] += x); });
   const sp = V3.rad * (flyKeys.has("shift") ? 1.8 : .6) * dt; if (v.some(Boolean)) fly3(v[0] * sp, v[1] * sp, v[2] * sp);
   flyRaf = requestAnimationFrame(flyLoop);
@@ -1030,14 +1037,25 @@ const flyGo = () => { if (!flyRaf) flyRaf = requestAnimationFrame(flyLoop); };
 const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
 addEventListener("keydown", e => { if (!V3.on || !V3.fly || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (!FLYK[k] && k !== "shift") return; flyKeys.add(k); if (FLYK[k]) e.preventDefault(); flyGo(); });
 addEventListener("keyup", e => { flyKeys.delete(e.key.toLowerCase()); if (e.key === "Shift") flyKeys.delete("shift"); });
-addEventListener("blur", () => { flyKeys.clear(); flyHeld = 0; });
-[["bFwd", 1], ["bBack", -1]].forEach(([id, d]) => { const b = $(id); b.addEventListener("pointerdown", e => { e.preventDefault(); flyHeld = d; try { b.setPointerCapture(e.pointerId); } catch (x) {} flyGo(); }); const stop = () => { flyHeld = 0; }; b.addEventListener("pointerup", stop); b.addEventListener("pointercancel", stop); b.addEventListener("contextmenu", e => e.preventDefault()); });
+addEventListener("blur", () => { flyKeys.clear(); });
+/* The on-screen sticks: the knob follows your thumb inside the ring; how far you push sets the speed. */
+function bindStick(id, key) {
+  const b = $(id), k = b.querySelector("i"); let pid = null;
+  const set = e => { const r = b.getBoundingClientRect(), R = r.width / 2 - 14, dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2, d = Math.hypot(dx, dy), m = d > R ? R / d : 1;
+    k.style.transform = "translate(" + dx * m + "px," + dy * m + "px)"; const v = [dx * m / R, dy * m / R]; stick[key] = Math.hypot(...v) < .12 ? [0, 0] : v; flyGo(); };
+  const end = e => { if (e.pointerId !== pid) return; pid = null; stick[key] = [0, 0]; k.style.transform = ""; b.classList.remove("on"); };
+  b.addEventListener("pointerdown", e => { e.preventDefault(); pid = e.pointerId; try { b.setPointerCapture(pid); } catch (x) {} b.classList.add("on"); set(e); });
+  b.addEventListener("pointermove", e => { if (e.pointerId === pid) set(e); });
+  b.addEventListener("pointerup", end); b.addEventListener("pointercancel", end); b.addEventListener("contextmenu", e => e.preventDefault());
+}
+bindStick("stickL", "L"); bindStick("stickR", "R");
+const showSticks = on => { $("stickL").hidden = $("stickR").hidden = !on; if (!on) { stick.L = [0, 0]; stick.R = [0, 0]; } };
 /* Switching lenses keeps the middle of the map about the same size: the eye moves to where the wide lens sees what the long one did. */
 function flyShift(d) { if (V3.shifted === d > 0) return; V3.shifted = d > 0; const R = V3.R, k = d * (V3.rad * 3.2 - flyF(2) * V3.rad / Math.max(.15, V3.zoom)); V3.c = V3.c.map((v, i) => v + k * R[6 + i]); }
 function setFly(on, quiet) {
-  V3.fly = !!on && V3.on; flyShift(V3.fly ? 1 : -1); view.fly3 = !!on; saveView(); flyKeys.clear(); flyHeld = 0;
-  $("bFly").setAttribute("aria-pressed", String(V3.fly)); $("flyPad").hidden = !V3.fly; $("bSpin").hidden = !V3.on || calm || V3.fly;
-  if (V3.fly) { V3.touched = true; if (!quiet) toast(matchMedia("(pointer: coarse)").matches ? "Fly: drag to look around, hold \u25B2 \u25BC to fly, pinch to move, two fingers to slide" : "Fly: W A S D or arrows to move, Q / E down and up, Shift for speed, drag to look, scroll to go forward"); }
+  V3.fly = !!on && V3.on; flyShift(V3.fly ? 1 : -1); view.fly3 = !!on; saveView(); flyKeys.clear();
+  $("bFly").setAttribute("aria-pressed", String(V3.fly)); showSticks(V3.fly); $("bSpin").hidden = !V3.on || calm || V3.fly;
+  if (V3.fly) { V3.touched = true; if (!quiet) toast(matchMedia("(pointer: coarse)").matches ? "Fly: left stick moves you, right stick (or dragging) looks around" : "Fly: W A S D or arrows (or the left stick) to move, Q / E down and up, Shift for speed, drag or the right stick to look, scroll to go forward"); }
   draw();
 }
 function setNav(on) { view.nav = !!on; saveView(); $("bNav").setAttribute("aria-pressed", String(view.nav)); if (on) { hover = null; canvas.style.cursor = ""; } }
@@ -1068,7 +1086,7 @@ function drop3(g) { const i = g.s.i3, P = V3.P; if (P && V3.nodes[i] === g.s) { 
 function setSpin(on) { V3.spin = !!on && !calm; view.spin3 = !!on; saveView(); $("bSpin").setAttribute("aria-pressed", String(V3.spin)); run3(); }
 function set3(on, quiet) {
   V3.on = !!on; view.d3d = V3.on; saveView(); hover = null; from = null; rubber = null;
-  $("b3d").setAttribute("aria-pressed", String(V3.on)); $("bSpin").hidden = !V3.on || calm; $("bFly").hidden = !V3.on; V3.fly = V3.on && !!view.fly3; flyShift(V3.fly ? 1 : -1); $("bFly").setAttribute("aria-pressed", String(V3.fly)); $("flyPad").hidden = !V3.fly; if (V3.fly) $("bSpin").hidden = true;
+  $("b3d").setAttribute("aria-pressed", String(V3.on)); $("bSpin").hidden = !V3.on || calm; $("bFly").hidden = !V3.on; V3.fly = V3.on && !!view.fly3; flyShift(V3.fly ? 1 : -1); $("bFly").setAttribute("aria-pressed", String(V3.fly)); showSticks(V3.fly); if (V3.fly) $("bSpin").hidden = true;
   if (V3.on) { canvas.__zoom = d3.zoomIdentity; V3.prev = d3.zoomIdentity; if (songs.length) start3(false); if (!quiet && !V3.fly) toast("3D: drag to turn it, right-drag or two fingers to slide it, drag a dot to move it"); }
   else { save3(true); canvas.__zoom = T; canvas.style.cursor = ""; if (sim && !calm) { sim.alphaTarget(warmth()); if (sim.alpha() > .015 || view.live) sim.restart(); } }
   draw();
