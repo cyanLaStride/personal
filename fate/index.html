@@ -103,10 +103,10 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--own); marg
   </div>
 </div>
 <div class="bottom">
-  <button id="bConnect" aria-pressed="false">Connect</button>
+  <button id="bConnect" aria-pressed="false" hidden>Connect</button>
   <button id="bFind" aria-pressed="false">Find</button>
   <button id="bView">View</button>
-  <button id="bTag">Tag</button>
+  <button id="bTag" hidden>Tag</button>
   <button id="bPaths">Paths</button>
   <button id="bLoad">Load</button>
   <button id="bKey">Key</button>
@@ -695,15 +695,6 @@ function openHub(h) {
   const hide = () => { prefs.hide = [...new Set([...prefs.hide, ...h.parts.map(p => p[0] + ":" + p[1])])]; savePrefs(); closeSheet(); build2(); toast("Hid " + h.name + ". Bring it back under View."); };
   const ignore = () => { prefs.ignore = [...new Set([...prefs.ignore, ...h.parts.filter(p => p[0] === "genre").map(p => p[1])])]; savePrefs(); closeSheet(); build2(); toast("Ignoring the genre " + h.name + " everywhere. Undo under View."); };
   sheet(el("h2", {}, h.name), el("p", { className: "dim" }, h.parts.map(p => names[p[0]] + ": " + p[1]).join(", ") + " \u00b7 " + h.members.length + " songs"),
-    el("div", { className: "wrap" }, el("button", { onclick: hide }, "Hide this hub"), h.kinds.includes("genre") ? el("button", { onclick: ignore }, h.parts.filter(p => p[0] === "genre").length > 1 ? "Ignore these genres everywhere" : "Ignore this genre everywhere") : null,
-      W < 800 ? null : h.fx != null ? el("button", { onclick: () => { letGo([h]); openHub(h); } }, "Unpin") : el("button", { onclick: () => { pinHere(h); openHub(h); } }, "Pin in place")),
-    ...h.parts.filter(p => p[0] === "genre").map(([, g]) => { const cur = parentRule(g), all = [...new Set(songs.flatMap(allGenresOf))].filter(x => x !== g).sort(),
-      inp = el("input", { type: "text", id: "par-" + g.replace(/\W/g, "_"), value: cur || "", placeholder: cur === "" ? "(no parent)" : "automatic", maxLength: 60 }), dl = el("datalist", { id: "par-list" }, all.map(x => el("option", { value: x })));
-      inp.setAttribute("list", "par-list"); inp.setAttribute("aria-label", "Parent genre of " + g);
-      const set = v => { if (v === null) delete prefs.parentOf[g]; else prefs.parentOf[g] = v; savePrefs(); build2(); const n = hubs.find(x => x.id === h.id); if (n) openHub(n); else closeSheet(); };
-      return el("div", { className: "group" }, el("h3", {}, "Parent genre of " + g + (BUILTIN_PARENT[g] && !(g in prefs.parentOf) ? " (built-in rule)" : g in prefs.parentOf ? " (your rule)" : " (automatic)")),
-        el("div", { className: "wrap" }, inp, dl, el("button", { onclick: () => set(inp.value.trim().toLowerCase()) }, "Set"), el("button", { onclick: () => set("") }, "No parent"), g in prefs.parentOf ? el("button", { onclick: () => set(null) }, "Back to automatic") : null)); }),
-    ...artistGenreRows(h.parts.filter(p => p[0] === "artist").map(p => p[1]), () => { const n = hubs.find(x => x.id === h.id); if (n) openHub(n); else closeSheet(); }),
     el("div", { className: "results", style: "max-height:none" }, h.members.map(o => el("button", { className: "row", onclick: () => openSong(o) }, el("span", {}, o.t, el("i", {}, "  " + o.a))))));
   draw();
 }
@@ -1275,7 +1266,6 @@ function openGroup(g) {
   inp.onkeydown = e => { if (e.key === "Enter") save(); };
   const near = [...g.border].sort((a, b) => b[1] - a[1]).slice(0, 4);
   sheet(el("h2", {}, g.name), el("p", { className: "dim" }, g.songs.length + " songs, " + g.inside + " connections inside" + (g.about ? ". Compared with the rest: " + g.about : "") + (g.holds.length ? ". Mostly its own: " + g.holds.join(", ") : "")),
-    el("div", { className: "wrap" }, inp, el("button", { onclick: save }, "Rename")),
     near.length ? el("div", { className: "group" }, el("h3", {}, "Most connected to"), el("div", { className: "wrap" }, near.map(([o, n]) => el("button", { onclick: () => openGroup(o) }, o.name + " (" + (Math.round(n * 10) / 10) + ")")))) : "",
     el("h3", {}, "Songs, most connected first"),
     el("div", { className: "results", style: "max-height:none" }, g.songs.map(s => el("button", { className: "row", onclick: () => openSong(s) }, el("span", {}, s.t, el("i", {}, "  " + s.a))))));
@@ -1315,28 +1305,24 @@ function openSong(s) {
   touched = true; openPathId = null; litHub = null; sel = s; hover = null; mark = s;
   const g = hasFeel(s) ? Math.round(s.e * 100) + "% energy, " + Math.round(s.v * 100) + "% happy" : "", kids = [el("h2", {}, s.t), el("p", { className: "dim" }, [s.a, s.al, s.yr].filter(Boolean).join(" · "))];
   if (s.group) kids.push(el("div", {}, el("button", { onclick: () => openGroup(s.group) }, "In: " + s.group.name)));
-  kids.push(el("div", { className: "wrap" }, el("button", { className: "main", onclick: () => { setConnect(true); from = s; $("sheet").hidden = true; sel = null; toast("Zoom in on a territory, then the song, or use Find"); draw(); } }, "Connect this song"),
-    el("button", { onclick: () => showOnMap(s) }, "Zoom to it"),
-    W < 800 ? null : s.fx != null ? el("button", { onclick: () => { letGo([s]); openSong(s); } }, "Unpin") : el("button", { onclick: () => { pinHere(s); openSong(s); } }, "Pin in place"),
+  kids.push(el("div", { className: "wrap" }, el("button", { onclick: () => showOnMap(s) }, "Zoom to it"),
     ...(spSong(s) || [])));
   const mine = paths.filter(P => P.ids.includes(s.id)), pick = el("select", { id: "path-pick" }, [...paths.filter(P => !P.ids.includes(s.id)).map(P => el("option", { value: P.id }, P.name)), el("option", { value: "+" }, "New path\u2026")]);
   pick.setAttribute("aria-label", "Path to add this song to");
-  kids.push(el("div", { className: "group" }, el("h3", {}, "Paths"), mine.map(P => { const i = P.ids.indexOf(s.id), n = P.ids.length, go = j => { const o = byId.get(P.ids[(j + n) % n]); if (o) openSong(o); };
-    return el("div", { className: "wrap" }, el("button", { onclick: () => openPath(P) }, el("span", { className: "swatch", style: "background:" + pathCol(P) }), P.name + " \u00b7 " + (i + 1) + " of " + n + (P.loop ? " \u21bb" : "")), (P.loop || i > 0) ? el("button", { "aria-label": "Previous in " + P.name, onclick: () => go(i - 1) }, "\u2190") : null, (P.loop || i < n - 1) ? el("button", { "aria-label": "Next in " + P.name, onclick: () => go(i + 1) }, "\u2192") : null); }),
-    el("div", { className: "wrap" }, pick, el("button", { onclick: () => { if (pick.value === "+") { const P = newPath("new path"); P.ids.push(s.id); savePath(P); build2(); openPath(P, true); return; } const P = paths.find(p => p.id === pick.value); if (P) { P.ids.push(s.id); savePath(P); build2(); openSong(s); toast("Added as #" + P.ids.length + " in " + P.name); } } }, "Add to path"))));
+  if (mine.length) kids.push(el("div", { className: "group" }, el("h3", {}, "Paths"), mine.map(P => { const i = P.ids.indexOf(s.id), n = P.ids.length, go = j => { const o = byId.get(P.ids[(j + n) % n]); if (o) openSong(o); };
+    return el("div", { className: "wrap" }, el("button", { onclick: () => openPath(P) }, el("span", { className: "swatch", style: "background:" + pathCol(P) }), P.name + " \u00b7 " + (i + 1) + " of " + n + (P.loop ? " \u21bb" : "")), (P.loop || i > 0) ? el("button", { "aria-label": "Previous in " + P.name, onclick: () => go(i - 1) }, "\u2190") : null, (P.loop || i < n - 1) ? el("button", { "aria-label": "Next in " + P.name, onclick: () => go(i + 1) }, "\u2192") : null); })));
   if (s.at != null) { const go = j => { const o = timeline[j]; if (o) openSong(o); }, d = (s.ad || "").slice(2, 10).replace(/-/g, "/");
     kids.push(el("div", { className: "group" }, el("h3", {}, "Order added"), el("div", { className: "wrap" }, el("span", { className: "dim" }, "#" + (s.at + 1) + " of " + timeline.length + (d ? " · " + d : "")), s.at > 0 ? el("button", { "aria-label": "Added before this", onclick: () => go(s.at - 1) }, "\u2190") : null, s.at < timeline.length - 1 ? el("button", { "aria-label": "Added after this", onclick: () => go(s.at + 1) }, "\u2192") : null))); }
-  kids.push(el("div", { className: "group" }, el("h3", {}, "Artists"), artistRow(s)));
-  kids.push(el("div", { className: "group" }, el("h3", {}, "Mood"), g ? el("p", { className: "dim" }, "From the audio: " + g) : null, tagRow(s, "m", "a mood")));
-  kids.push(el("div", { className: "group" }, el("h3", {}, "Genre"), genreRow(s), ...artistGenreRows(s.artists || [], () => openSong(s)), allGenresOf(s).length > MAXG ? el("p", { className: "dim" }, "Counting the first " + MAXG + ": " + genresOf(s).join(", ") + ". Not counted: " + allGenresOf(s).slice(MAXG).join(", ") + ".") : null, tagRow(s, "g", "a genre")));
-  kids.push(el("div", { className: "group" }, el("h3", {}, "Tags"), tagRow(s, "t", "a tag")));
+  { const m = (tags[s.id] || {}).m || []; if (g || m.length) kids.push(el("div", { className: "group" }, el("h3", {}, "Mood"), g ? el("p", { className: "dim" }, "From the audio: " + g) : null, m.length ? el("p", {}, m.join(", ")) : null)); }
+  if (allGenresOf(s).length) kids.push(el("div", { className: "group" }, el("h3", {}, "Genre"), el("p", {}, allGenresOf(s).join(", "))));
+  if (tagsOf(s).length) kids.push(el("div", { className: "group" }, el("h3", {}, "Tags"), el("p", {}, tagsOf(s).join(", "))));
   const names = { own: "Your links", mood: "Close in mood", genre: "Close in genre", artist: "Same artist", tag: "Same tags" };
   for (const k of KINDS.filter(k => k !== "artist" && k !== "album" && k !== "tag" && k !== "path" && k !== "added" && shows(k))) {
     const es = adj.get(s.id).filter(e => e.kind === k); if (!es.length) continue;
     kids.push(el("div", { className: "group" }, el("h3", {}, names[k]), el("div", { className: "results", style: "max-height:none" }, es.map(e => {
       const o = e.source === s ? e.target : e.source;
       return el("div", { style: "display:flex" }, el("button", { className: "row", onclick: () => openSong(o) }, el("span", {}, o.t, el("i", {}, "  " + o.a + (e.note ? "  “" + e.note + "”" : "")))),
-        k === "own" ? el("button", { style: "border:0;background:none;flex:none", onclick: () => openLink(own.find(x => x.id === e.id)) }, "Edit") : null);
+        null);
     }))));
   }
   if (shows("tag")) tagsOf(s).forEach(t => { const l = (tagged.get(t) || []).filter(o => o !== s); if (l.length) kids.push(el("div", { className: "group" }, el("h3", {}, "Also tagged " + t + " (" + l.length + ")"), el("div", { className: "results", style: "max-height:none" }, l.map(o => el("button", { className: "row", onclick: () => openSong(o) }, el("span", {}, o.t, el("i", {}, "  " + o.a))))))); });
@@ -1381,18 +1367,11 @@ $("bView").onclick = () => {
   sheet(el("h2", {}, "View"), V3.on ? el("div", { className: "group" }, el("p", { className: "dim" }, "3D: drag a song or hub to move it, drag anywhere else to turn the map. Right-drag, shift-drag or two fingers slide it; pinch or scroll to zoom; Reset (top right) brings it back. Tidy up, Untangle, MDS-ify and Scramble change the flat map."), el("div", { className: "wrap" }, el("button", { onclick: () => { closeSheet(); V3.touched = false; start3(true); toast("Laying it out again in 3D…"); } }, "New 3D layout"))) : null, el("div", { className: "wrap" }, el("button", { className: "main", onclick: () => { closeSheet(); toast("Tidying\u2026"); setTimeout(detangle, 30); } }, "Tidy up"), before ? el("button", { onclick: () => { closeSheet(); undoDetangle(); } }, "Undo") : null, el("button", { onclick: () => { closeSheet(); toast("Untangling\u2026 (about 5 seconds)"); setTimeout(() => untangle(), 50); } }, "Untangle crossings"), el("button", { onclick: () => { closeSheet(); toast("MDS-ifying\u2026"); setTimeout(mdsify, 50); } }, "MDS-ify"), el("button", { onclick: () => { closeSheet(); scramble(); } }, "Scramble"), el("button", { onclick: () => { if (V3.on) { V3.touched = false; fit3(); draw(); return; } touched = false; fit(); draw(); } }, "Fit on screen"), calm ? null : el("button", { id: "bLive", "aria-pressed": String(!!view.live), onclick: e => { setLive(!view.live); e.currentTarget.setAttribute("aria-pressed", String(!!view.live)); toast(view.live ? "Simulating until you turn it off" : "Settling down"); } }, "Keep simulating")),
     el("div", {}, el("div", { className: "kind dim" }, el("span", {}), el("span", { style: "text-align:center" }, "Show"), el("span", { style: "text-align:center" }, "Count"), el("span", { style: "text-align:center" }, "Weight 10ⁿ")),
       KINDS.map(k => el("div", { className: "kind" }, el("span", {}, el("span", { className: "sw", style: "background:var(--" + k + ")" }), labels[k]), box("lines", k, "Show " + labels[k]), counts(k, "Let " + labels[k] + " shape territories"), weigh(k, "How much " + labels[k] + " counts")))),
-    prefs.hide.length || prefs.ignore.length || Object.keys(prefs.artistNo).length ? el("div", { className: "group" }, el("h3", {}, "Hidden (tap to bring back)"), el("div", { className: "wrap" },
-      Object.entries(prefs.artistNo).flatMap(([a, gs]) => gs.map(g => el("button", { onclick: () => { prefs.artistNo[a] = gs.filter(x => x !== g); if (!prefs.artistNo[a].length) delete prefs.artistNo[a]; savePrefs(); build2(); $("bView").onclick(); } }, g + " (for " + a + ") \u00d7"))),
-      prefs.ignore.map(g => el("button", { onclick: () => { prefs.ignore = prefs.ignore.filter(x => x !== g); savePrefs(); build2(); $("bView").onclick(); } }, g + " (genre, everywhere) \u00d7")),
-      prefs.hide.map(id => el("button", { onclick: () => { prefs.hide = prefs.hide.filter(x => x !== id); savePrefs(); build2(); $("bView").onclick(); } }, id.split(":").slice(1).join(":") + " (" + id.split(":")[0] + " hub) \u00d7")))) : "",
     !groups.length && famColors.size ? el("div", { className: "group" }, el("h3", {}, "Colours: genre families (by song count)"), el("div", { className: "wrap" }, [...famColors].map(([t, c]) => el("span", { style: "display:inline-flex;align-items:center;gap:6px;font-size:14px" }, el("span", { className: "swatch", style: "background:" + c }), t + " (" + (famAll.get(t) || 0) + ")")))) : "",
     el("label", { className: "group" }, "Layout", pick("vLayout", [["springs", "Springs: settles anew each time"], ["best", "Best fit: the same map every time"], ["mds", "Classical MDS only (no refining, overlaps left in)"], ["timeline", "Order added in a line, then springs"], ["hubs", "Hubs: tags, artists, albums and genres as labelled points"]], view.layout || "springs", v => { view.layout = v; try { localStorage.removeItem(POSKEY); } catch (e) {} remap(); })),
     el("label", { className: "group" }, "Territories", pick("vRes", [["0", "Off: just springs"], ["0.5", "Fewer, larger"], ["1", "Let the songs decide"], ["2", "More, smaller"], ["4", "Many, tiny"]], String(view.res), v => { view.res = +v; remap(); })),
     el("label", { className: "group" }, "Closest matches per song (genre and mood)", pick("vK", [...[1, 2, 3, 4, 5].map(n => [String(n), String(n)]), ["0", "All"]], String(view.k), v => { view.k = +v; remap(); })),
-    W < 800 ? "" : (() => { const i = el("input", { type: "checkbox", id: "vPin", checked: view.pin, onchange: () => { view.pin = i.checked; saveView(); } }); return el("label", { style: "display:flex;gap:10px;align-items:center;min-height:44px" }, i, "Pin songs where I drop them"); })(),
-    (() => { const i = el("input", { type: "number", id: "vTight", min: .1, max: 2, step: .1, value: view.tight, style: "width:72px;min-height:40px;text-align:center" }); i.onchange = () => { view.tight = Math.max(.1, Math.min(2, parseFloat(i.value) || .5)); i.value = view.tight; saveView(); try { localStorage.removeItem(POSKEY); } catch (e) {} remap(); closeSheet(); }; return el("label", { style: "display:flex;gap:10px;align-items:center" }, i, "Tightness (lower spreads out)"); })(),
-    
-    songs.concat(hubs).some(s => s.fx != null) ? el("button", { onclick: () => { letGo(songs.concat(hubs).filter(s => s.fx != null)); closeSheet(); toast("Every song unpinned"); } }, "Unpin every song") : "");
+    (() => { const i = el("input", { type: "number", id: "vTight", min: .1, max: 2, step: .1, value: view.tight, style: "width:72px;min-height:40px;text-align:center" }); i.onchange = () => { view.tight = Math.max(.1, Math.min(2, parseFloat(i.value) || .5)); i.value = view.tight; saveView(); try { localStorage.removeItem(POSKEY); } catch (e) {} remap(); closeSheet(); }; return el("label", { style: "display:flex;gap:10px;align-items:center" }, i, "Tightness (lower spreads out)"); })(),);
 };
 
 $("bTag").onclick = () => {
@@ -1445,27 +1424,15 @@ function pathsSheet() {
   const make = () => { const v = name.value.trim(); if (!v) { name.focus(); return; } const P = newPath(v); savePath(P); openPath(P, true); };
   name.onkeydown = e => { if (e.key === "Enter") make(); };
   sheet(el("h2", {}, "Paths"), el("p", { className: "dim" }, "Songs in an order you choose. Arrows show the way; a path can loop back to the start."),
-    paths.length ? el("div", { className: "results", style: "max-height:none" }, paths.map(P => el("button", { className: "row", onclick: () => openPath(P) }, el("span", { className: "swatch", style: "background:" + pathCol(P) }), el("span", {}, P.name, el("i", {}, "  " + P.ids.length + " songs" + (P.loop ? ", loops" : "")))))) : null,
-    el("div", { className: "wrap" }, name, el("button", { className: "main", onclick: make }, "New path")));
+    paths.length ? el("div", { className: "results", style: "max-height:none" }, paths.map(P => el("button", { className: "row", onclick: () => openPath(P) }, el("span", { className: "swatch", style: "background:" + pathCol(P) }), el("span", {}, P.name, el("i", {}, "  " + P.ids.length + " songs" + (P.loop ? ", loops" : "")))))) : null);
   draw();
 }
-function openPath(P, fresh) {
-  sel = null; mark = null; openPathId = P.id; const keep = () => { savePath(P); build2(); openPath(P); };
-  const nm = el("input", { type: "text", id: "path-name", value: P.name, maxLength: 60 }); nm.setAttribute("aria-label", "Path name");
-  nm.onchange = () => { const v = nm.value.trim(); if (v) { P.name = v; savePath(P); } };
-  const loop = el("input", { type: "checkbox", id: "path-loop", checked: !!P.loop, onchange: () => { P.loop = loop.checked; keep(); } });
-  const list = P.ids.map((id, i) => { const s = byId.get(id), mv = d => { const j = i + d; if (j < 0 || j >= P.ids.length) return; [P.ids[i], P.ids[j]] = [P.ids[j], P.ids[i]]; keep(); };
-    return el("div", { className: "order" }, el("span", { className: "num" }, String(i + 1)), el("button", { className: "row", style: "border:0;padding:6px 0", onclick: () => s && openSong(s) }, el("span", {}, s ? s.t : "(song not in the list)", el("i", {}, s ? "  " + s.a : ""))),
-      el("span", { className: "acts" }, el("button", { "aria-label": "Move up", disabled: i === 0, onclick: () => mv(-1) }, "\u2191"), el("button", { "aria-label": "Move down", disabled: i === P.ids.length - 1, onclick: () => mv(1) }, "\u2193"), el("button", { "aria-label": "Take out of path", onclick: () => { P.ids.splice(i, 1); keep(); } }, "\u00d7"))); });
-  const q = el("input", { type: "search", id: "path-find", placeholder: "Add a song: type its name or artist", autocomplete: "off" }), res = el("div", { className: "results", hidden: true });
-  q.setAttribute("aria-label", "Find a song to add");
-  q.oninput = () => { const f = found(q.value).slice(0, 8); res.hidden = !q.value.trim(); res.replaceChildren(...(f.length ? f.map(s => el("button", { className: "row", onclick: () => { P.ids.push(s.id); keep(); setTimeout(() => { const n = $("path-find"); if (n) n.focus(); }, 0); } }, el("span", {}, s.t, el("i", {}, "  " + s.a)))) : [el("p", { className: "dim", style: "margin:0;padding:12px" }, "No song or artist matches that.")])); };
-  let sure = false; const del = el("button", { onclick: () => { if (!sure) { sure = true; del.textContent = "Tap again to delete"; return; } paths = paths.filter(x => x !== P); dropPath(P.id); build2(); pathsSheet(); } }, "Delete path");
-  sheet(el("h2", {}, el("span", { className: "swatch", style: "background:" + pathCol(P) }), P.name), el("div", { className: "wrap" }, nm),
-    el("label", { style: "display:flex;gap:10px;align-items:center;min-height:44px" }, loop, "Loops back to the start"),
-    P.ids.length ? el("div", { className: "results", style: "max-height:none" }, list) : el("p", { className: "dim" }, "No songs yet. Add the first one below, or use Add to path on any song."),
-    q, res, el("div", { className: "wrap" }, el("button", { onclick: () => pathsSheet() }, "All paths"), P.ids.length ? el("button", { onclick: () => { const L = P.ids.map(id => byId.get(id)).filter(Boolean); if (V3.on) frameList3(L); glide(box(d3.min(L, s => s.x) - 60, d3.max(L, s => s.x) + 60, d3.min(L, s => s.y) - 60, d3.max(L, s => s.y) + 60, 3)); } }, "Show on map") : null, spPathBtn(P), del));
-  if (fresh) setTimeout(() => { const n = $(P.ids.length ? "path-find" : "path-name"); if (n) { n.focus(); if (!P.ids.length) n.select(); } }, 0);
+function openPath(P) {
+  sel = null; mark = null; openPathId = P.id;
+  const list = P.ids.map((id, i) => { const s = byId.get(id); return el("div", { className: "order" }, el("span", { className: "num" }, String(i + 1)), el("button", { className: "row", style: "border:0;padding:6px 0", onclick: () => s && openSong(s) }, el("span", {}, s ? s.t : "(song not in the list)", el("i", {}, s ? "  " + s.a : "")))); });
+  sheet(el("h2", {}, el("span", { className: "swatch", style: "background:" + pathCol(P) }), P.name), P.loop ? el("p", { className: "dim" }, "Loops back to the start") : null,
+    P.ids.length ? el("div", { className: "results", style: "max-height:none" }, list) : el("p", { className: "dim" }, "No songs in this path."),
+    el("div", { className: "wrap" }, el("button", { onclick: () => pathsSheet() }, "All paths"), P.ids.length ? el("button", { onclick: () => { const L = P.ids.map(id => byId.get(id)).filter(Boolean); if (V3.on) frameList3(L); glide(box(d3.min(L, s => s.x) - 60, d3.max(L, s => s.x) + 60, d3.min(L, s => s.y) - 60, d3.max(L, s => s.y) + 60, 3)); } }, "Show on map") : null, spPathBtn(P)));
   draw();
 }
 $("bPaths").onclick = () => pathsSheet();
