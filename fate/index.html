@@ -80,7 +80,8 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--own); marg
 .list { max-height: 34vh; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
 .corner { position: fixed; z-index: 5; top: calc(10px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 8px; }
 .corner button { min-width: 56px; padding: 0 10px; }
-#flyPad:not([hidden]) { display: flex; flex-direction: column; gap: 8px; } #flyPad button { touch-action: none; user-select: none; -webkit-user-select: none; font-size: 18px; }
+#flyPad { position: fixed; z-index: 5; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 8px; }
+#flyPad button { width: 56px; height: 48px; touch-action: none; user-select: none; -webkit-user-select: none; font-size: 18px; }
 @media (max-width: 520px) { .top { right: 76px; } }
 @media (min-width: 800px) { #sheet:not([hidden]) ~ .corner { right: 376px; } }
 .toast { position: fixed; z-index: 12; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 6px; max-width: 80vw; }
@@ -108,7 +109,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--own); marg
   <button id="bKey">Key</button>
 </div>
 <div class="sheet" id="sheet" hidden></div>
-<div class="corner"><button id="b3d" aria-pressed="false" title="Show the map in 3D">3D</button><button id="bSpin" aria-pressed="false" title="Turn slowly" hidden>Spin</button><button id="bFly" aria-pressed="false" title="First-person: fly through the map instead of turning it" hidden>Fly</button><button id="bReset" title="Reset the view: whole map, facing front">Reset</button><button id="bNav" aria-pressed="false" title="Dragging only moves the view; songs stay where they are">Move only</button><span id="flyPad" hidden><button id="bFwd" title="Hold to fly forward" aria-label="Fly forward">&#9650;</button><button id="bBack" title="Hold to fly back" aria-label="Fly back">&#9660;</button></span></div>
+<div class="corner"><button id="b3d" aria-pressed="false" title="Show the map in 3D">3D</button><button id="bSpin" aria-pressed="false" title="Turn slowly" hidden>Spin</button><button id="bFly" aria-pressed="false" title="First-person: fly through the map instead of turning it" hidden>Fly</button><button id="bReset" title="Reset the view: whole map, facing front">Reset</button><button id="bNav" aria-pressed="false" title="Dragging only moves the view; songs stay where they are">Move only</button></div><div id="flyPad" hidden><button id="bFwd" title="Hold to fly forward" aria-label="Fly forward">&#9650;</button><button id="bBack" title="Hold to fly back" aria-label="Fly back">&#9660;</button></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
@@ -958,10 +959,10 @@ function turn3(ax, ay) {
 function frame3() { const side = W >= 800 && !$("sheet").hidden ? 360 : 0, low = W < 800 && !$("sheet").hidden ? H * .46 : 80, hi = 62; return [(W - side) / 2, hi + (H - low - hi) / 2, Math.max(120, Math.min(W - side - 28, H - low - hi))]; }
 function project3() {
   const P = V3.P, R = V3.R, [ox, oy, m] = frame3(), S = V3.zoom * m / 2 / V3.rad, Dc = V3.rad * 3.2, [cx, cy, cz] = V3.c; let z0 = Infinity, z1 = -Infinity;
-  V3.S = S;
+  V3.S = S; const F = V3.F = V3.fly ? flyF(m) : 0, near = V3.rad * .015;
   for (let i = 0; i < V3.nodes.length; i++) { const v = V3.nodes[i];
     const x = P.x[i] - cx, y = P.y[i] - cy, z = P.z[i] - cz, X = R[0] * x + R[1] * y + R[2] * z, Y = R[3] * x + R[4] * y + R[5] * z, Z = R[6] * x + R[7] * y + R[8] * z, f = Dc / Math.max(Dc * .2, Dc + Z);
-    if (V3.fly && Dc + Z < Dc * .04) { v.sx = v.sy = null; v.sz = Z; continue; }
+    if (V3.fly) { const ze = Dc + Z; if (ze < near) { v.sx = v.sy = null; v.sz = Z; continue; } const k = F / ze; v.sx = ox + X * k; v.sy = oy + Y * k; v.sf = k; v.sz = Z; if (Z < z0) z0 = Z; if (Z > z1) z1 = Z; continue; }
     v.sx = ox + X * f * S; v.sy = oy + Y * f * S; v.sf = f * S; v.sz = Z; if (Z < z0) z0 = Z; if (Z > z1) z1 = Z;
   }
   V3.zr = [z0, z1];
@@ -970,7 +971,7 @@ function fit3() {
   const P = V3.P; if (!P) return; const idx = songs.map(s => s.i3).filter(i => i != null && V3.nodes[i]);
   if (!idx.length) return;
   const c = [d3.mean(idx, i => P.x[i]), d3.mean(idx, i => P.y[i]), d3.mean(idx, i => P.z[i])], d = idx.map(i => Math.hypot(P.x[i] - c[0], P.y[i] - c[1], P.z[i] - c[2])).sort((a, b) => a - b);
-  V3.c = c; V3.rad = Math.max(60, (d[Math.floor(d.length * .95)] || 60) * 1.12); V3.zoom = 1; V3.anim = null;
+  V3.c = c; V3.rad = Math.max(60, (d[Math.floor(d.length * .95)] || 60) * 1.12); V3.zoom = 1; V3.anim = null; V3.shifted = false; if (V3.fly) flyShift(1);
 }
 function aim3(c1, z1) { V3.touched = true; if (calm) { V3.c = c1; V3.zoom = z1; V3.anim = null; draw(); return; } V3.anim = { c0: V3.c.slice(), c1, z0: V3.zoom, z1, t0: performance.now() }; run3(); }
 const at3 = v => { const P = V3.P, i = v.i3; return P && i != null && V3.nodes[i] === v ? [P.x[i], P.y[i], P.z[i]] : null; };
@@ -1005,11 +1006,13 @@ function zoom3(ev) {
   draw();
 }
 /* Sliding the map: the point in the middle moves across the screen plane, so the map follows the mouse. */
-function pan3(dx, dy) { const S = V3.S || 1, R = V3.R, c = V3.c; V3.c = [c[0] - (R[0] * dx + R[3] * dy) / S, c[1] - (R[1] * dx + R[4] * dy) / S, c[2] - (R[2] * dx + R[5] * dy) / S]; V3.touched = true; V3.anim = null; draw(); }
+function pan3(dx, dy) { const S = (V3.fly ? V3.F / V3.rad : V3.S) || 1, R = V3.R, c = V3.c; V3.c = [c[0] - (R[0] * dx + R[3] * dy) / S, c[1] - (R[1] * dx + R[4] * dy) / S, c[2] - (R[2] * dx + R[5] * dy) / S]; V3.touched = true; V3.anim = null; draw(); }
 zoom.on("end.v3", () => { V3.mid = null; });
 /* First-person ("Fly"): the camera is a point you move; drag turns your head around it instead of turning the map. */
+/* Fly uses a wide (about 90 degree) lens, so near things loom and far things shrink. */
+const flyF = m => m * .5;
 function eye3() { const D = V3.rad * 3.2, R = V3.R, c = V3.c; return [c[0] - D * R[6], c[1] - D * R[7], c[2] - D * R[8]]; }
-function look3(dx, dy) { const e = eye3(), fl = V3.rad * 3.2 * (V3.S || 1); turn3(-Math.atan(2 * dx / fl), Math.atan(2 * dy / fl)); const D = V3.rad * 3.2, R = V3.R; V3.c = [e[0] + D * R[6], e[1] + D * R[7], e[2] + D * R[8]]; V3.touched = true; V3.anim = null; draw(); }
+function look3(dx, dy) { const e = eye3(), fl = V3.F || flyF(frame3()[2]); turn3(-Math.atan(2 * dx / fl), Math.atan(2 * dy / fl)); const D = V3.rad * 3.2, R = V3.R; V3.c = [e[0] + D * R[6], e[1] + D * R[7], e[2] + D * R[8]]; V3.touched = true; V3.anim = null; draw(); }
 function fly3(right, up, fwd) { const R = V3.R, c = V3.c; V3.c = [0, 1, 2].map(k => c[k] + right * R[k] - up * R[3 + k] + fwd * R[6 + k]); V3.touched = true; V3.anim = null; draw(); }
 const flyKeys = new Set(); let flyHeld = 0, flyRaf = 0, flyT = 0;
 const FLYK = { w: [0, 0, 1], arrowup: [0, 0, 1], s: [0, 0, -1], arrowdown: [0, 0, -1], a: [-1, 0, 0], arrowleft: [-1, 0, 0], d: [1, 0, 0], arrowright: [1, 0, 0], e: [0, 1, 0], q: [0, -1, 0] };
@@ -1026,8 +1029,10 @@ addEventListener("keydown", e => { if (!V3.on || !V3.fly || typing(e) || e.ctrlK
 addEventListener("keyup", e => { flyKeys.delete(e.key.toLowerCase()); if (e.key === "Shift") flyKeys.delete("shift"); });
 addEventListener("blur", () => { flyKeys.clear(); flyHeld = 0; });
 [["bFwd", 1], ["bBack", -1]].forEach(([id, d]) => { const b = $(id); b.addEventListener("pointerdown", e => { e.preventDefault(); flyHeld = d; try { b.setPointerCapture(e.pointerId); } catch (x) {} flyGo(); }); const stop = () => { flyHeld = 0; }; b.addEventListener("pointerup", stop); b.addEventListener("pointercancel", stop); b.addEventListener("contextmenu", e => e.preventDefault()); });
+/* Switching lenses keeps the middle of the map about the same size: the eye moves to where the wide lens sees what the long one did. */
+function flyShift(d) { if (V3.shifted === d > 0) return; V3.shifted = d > 0; const R = V3.R, k = d * (V3.rad * 3.2 - V3.rad / Math.max(.15, V3.zoom)); V3.c = V3.c.map((v, i) => v + k * R[6 + i]); }
 function setFly(on, quiet) {
-  V3.fly = !!on && V3.on; view.fly3 = !!on; saveView(); flyKeys.clear(); flyHeld = 0;
+  V3.fly = !!on && V3.on; flyShift(V3.fly ? 1 : -1); view.fly3 = !!on; saveView(); flyKeys.clear(); flyHeld = 0;
   $("bFly").setAttribute("aria-pressed", String(V3.fly)); $("flyPad").hidden = !V3.fly; $("bSpin").hidden = !V3.on || calm || V3.fly;
   if (V3.fly) { V3.touched = true; if (!quiet) toast(matchMedia("(pointer: coarse)").matches ? "Fly: drag to look around, hold \u25B2 \u25BC to fly, pinch to move, two fingers to slide" : "Fly: W A S D or arrows to move, Q / E down and up, Shift for speed, drag to look, scroll to go forward"); }
   draw();
@@ -1052,7 +1057,7 @@ function drag3(g, ev) {
   const v = g.s, i = v.i3, P = V3.P; if (!P || V3.nodes[i] !== v) return; const R = V3.R, c = V3.c;
   if (!g.moved) { g.moved = true; V3.touched = true; V3.anim = null; hover = v; V3.target = .1; V3.alpha = Math.max(V3.alpha, .1); canvas.style.cursor = "grabbing";
     g.z3 = R[6] * (P.x[i] - c[0]) + R[7] * (P.y[i] - c[1]) + R[8] * (P.z[i] - c[2]); }
-  const [ox, oy] = frame3(), Dc = V3.rad * 3.2, f = Dc / Math.max(Dc * .2, Dc + g.z3) * V3.S, X = (ev.x - ox) / f, Y = (ev.y - oy) / f, Z = g.z3;
+  const [ox, oy] = frame3(), Dc = V3.rad * 3.2, f = V3.fly ? V3.F / Math.max(V3.rad * .015, Dc + g.z3) : Dc / Math.max(Dc * .2, Dc + g.z3) * V3.S, X = (ev.x - ox) / f, Y = (ev.y - oy) / f, Z = g.z3;
   P.fx[i] = P.x[i] = c[0] + R[0] * X + R[3] * Y + R[6] * Z; P.fy[i] = P.y[i] = c[1] + R[1] * X + R[4] * Y + R[7] * Z; P.fz[i] = P.z[i] = c[2] + R[2] * X + R[5] * Y + R[8] * Z;
   run3(); draw();
 }
@@ -1060,8 +1065,8 @@ function drop3(g) { const i = g.s.i3, P = V3.P; if (P && V3.nodes[i] === g.s) { 
 function setSpin(on) { V3.spin = !!on && !calm; view.spin3 = !!on; saveView(); $("bSpin").setAttribute("aria-pressed", String(V3.spin)); run3(); }
 function set3(on, quiet) {
   V3.on = !!on; view.d3d = V3.on; saveView(); hover = null; from = null; rubber = null;
-  $("b3d").setAttribute("aria-pressed", String(V3.on)); $("bSpin").hidden = !V3.on || calm; $("bFly").hidden = !V3.on; V3.fly = V3.on && !!view.fly3; $("bFly").setAttribute("aria-pressed", String(V3.fly)); $("flyPad").hidden = !V3.fly; if (V3.fly) $("bSpin").hidden = true;
-  if (V3.on) { canvas.__zoom = d3.zoomIdentity; V3.prev = d3.zoomIdentity; if (songs.length) start3(false); if (!quiet) toast("3D: drag to turn it, right-drag or two fingers to slide it, drag a dot to move it"); }
+  $("b3d").setAttribute("aria-pressed", String(V3.on)); $("bSpin").hidden = !V3.on || calm; $("bFly").hidden = !V3.on; V3.fly = V3.on && !!view.fly3; flyShift(V3.fly ? 1 : -1); $("bFly").setAttribute("aria-pressed", String(V3.fly)); $("flyPad").hidden = !V3.fly; if (V3.fly) $("bSpin").hidden = true;
+  if (V3.on) { canvas.__zoom = d3.zoomIdentity; V3.prev = d3.zoomIdentity; if (songs.length) start3(false); if (!quiet && !V3.fly) toast("3D: drag to turn it, right-drag or two fingers to slide it, drag a dot to move it"); }
   else { save3(true); canvas.__zoom = T; canvas.style.cursor = ""; if (sim && !calm) { sim.alphaTarget(warmth()); if (sim.alpha() > .015 || view.live) sim.restart(); } }
   draw();
 }
@@ -1138,7 +1143,7 @@ function paint3() {
   if (focus) songNames([focus, ...vis.filter(s => s !== focus && near.has(s.id)).sort(nearFirst)]);
   else if (OPL) songNames(vis.filter(s => OPL.has(s.id)).sort(nearFirst));
   if (hubMode()) { ctx.font = "600 12px Inter, system-ui, sans-serif"; for (const h of shown.filter(h => mineH ? mineH.has(h) : true).sort((a, b) => b.members.length * fog(b) ** 2 - a.members.length * fog(a) ** 2)) put(h.label.length > 28 ? h.label.slice(0, 26) + "…" : h.label, h.sx, h.sy - rad(h) - 6, hubCol(h), .45 + .55 * fog(h)); }
-  if (!focus && !OPL && V3.fly) songNames(vis.filter(v => v.sf > V3.S * 2.4).sort((a, b) => a.sz - b.sz));
+  if (!focus && !OPL && V3.fly) songNames(vis.filter(v => v.sf > V3.F / (V3.rad * .6)).sort((a, b) => a.sz - b.sz));
   else if (!focus && !OPL && (V3.zoom > 2.2 || vis.length < 30)) songNames(vis.slice().sort((a, b) => b.deg - a.deg || a.sz - b.sz));
   const OP = paths.find(p => p.id === openPathId);
   if (OP) { ctx.font = "600 11px Inter, system-ui, sans-serif"; ctx.globalAlpha = 1; OP.ids.forEach((id, i) => { const s = byId.get(id); if (!ok(s)) return; const x = s.sx + rad(s) + 7, y = s.sy - rad(s) - 5; ctx.fillStyle = pathCol(OP); ctx.beginPath(); ctx.arc(x, y, 8, 0, 7); ctx.fill(); ctx.fillStyle = COL.bg; ctx.fillText(String(i + 1), x, y + 4); }); }
