@@ -973,7 +973,10 @@ function fit3() {
   const c = [d3.mean(idx, i => P.x[i]), d3.mean(idx, i => P.y[i]), d3.mean(idx, i => P.z[i])], d = idx.map(i => Math.hypot(P.x[i] - c[0], P.y[i] - c[1], P.z[i] - c[2])).sort((a, b) => a - b);
   V3.c = c; V3.rad = Math.max(60, (d[Math.floor(d.length * .95)] || 60) * 1.12); V3.zoom = 1; V3.anim = null; V3.shifted = false; if (V3.fly) flyShift(1);
 }
-function aim3(c1, z1) { V3.touched = true; if (calm) { V3.c = c1; V3.zoom = z1; V3.anim = null; draw(); return; } V3.anim = { c0: V3.c.slice(), c1, z0: V3.zoom, z1, t0: performance.now() }; run3(); }
+function aim3(c1, z1) {
+  /* Flying, the camera sits at the eye: put the eye a sensible distance in front of the target instead of the orbit distance. */
+  if (V3.fly) { const R = V3.R, k = V3.rad * 3.2 - flyF(2) * V3.rad / Math.max(.15, z1); c1 = c1.map((v, i) => v + k * R[6 + i]); }
+  V3.touched = true; if (calm) { V3.c = c1; V3.zoom = z1; V3.anim = null; draw(); return; } V3.anim = { c0: V3.c.slice(), c1, z0: V3.zoom, z1, t0: performance.now() }; run3(); }
 const at3 = v => { const P = V3.P, i = v.i3; return P && i != null && V3.nodes[i] === v ? [P.x[i], P.y[i], P.z[i]] : null; };
 function focus3(v, zoom) { const p = at3(v); if (p) aim3(p, Math.max(V3.zoom, zoom || 0)); }
 function frameList3(list) {
