@@ -1009,7 +1009,7 @@ function pan3(dx, dy) { const S = V3.S || 1, R = V3.R, c = V3.c; V3.c = [c[0] - 
 zoom.on("end.v3", () => { V3.mid = null; });
 /* First-person ("Fly"): the camera is a point you move; drag turns your head around it instead of turning the map. */
 function eye3() { const D = V3.rad * 3.2, R = V3.R, c = V3.c; return [c[0] - D * R[6], c[1] - D * R[7], c[2] - D * R[8]]; }
-function look3(dx, dy) { const e = eye3(), fl = V3.rad * 3.2 * (V3.S || 1); turn3(Math.atan(dx / fl), -Math.atan(dy / fl)); const D = V3.rad * 3.2, R = V3.R; V3.c = [e[0] + D * R[6], e[1] + D * R[7], e[2] + D * R[8]]; V3.touched = true; V3.anim = null; draw(); }
+function look3(dx, dy) { const e = eye3(), fl = V3.rad * 3.2 * (V3.S || 1); turn3(-Math.atan(2 * dx / fl), Math.atan(2 * dy / fl)); const D = V3.rad * 3.2, R = V3.R; V3.c = [e[0] + D * R[6], e[1] + D * R[7], e[2] + D * R[8]]; V3.touched = true; V3.anim = null; draw(); }
 function fly3(right, up, fwd) { const R = V3.R, c = V3.c; V3.c = [0, 1, 2].map(k => c[k] + right * R[k] - up * R[3 + k] + fwd * R[6 + k]); V3.touched = true; V3.anim = null; draw(); }
 const flyKeys = new Set(); let flyHeld = 0, flyRaf = 0, flyT = 0;
 const FLYK = { w: [0, 0, 1], arrowup: [0, 0, 1], s: [0, 0, -1], arrowdown: [0, 0, -1], a: [-1, 0, 0], arrowleft: [-1, 0, 0], d: [1, 0, 0], arrowright: [1, 0, 0], e: [0, 1, 0], q: [0, -1, 0] };
