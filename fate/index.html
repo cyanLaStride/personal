@@ -1009,8 +1009,8 @@ function zoom3(ev) {
 function pan3(dx, dy) { const S = (V3.fly ? V3.F / V3.rad : V3.S) || 1, R = V3.R, c = V3.c; V3.c = [c[0] - (R[0] * dx + R[3] * dy) / S, c[1] - (R[1] * dx + R[4] * dy) / S, c[2] - (R[2] * dx + R[5] * dy) / S]; V3.touched = true; V3.anim = null; draw(); }
 zoom.on("end.v3", () => { V3.mid = null; });
 /* First-person ("Fly"): the camera is a point you move; drag turns your head around it instead of turning the map. */
-/* Fly uses a wide (about 90 degree) lens, so near things loom and far things shrink. */
-const flyF = m => m * .5;
+/* Fly uses a perspective lens about 64 degrees across, so near things loom and far things shrink. */
+const flyF = m => m * .8;
 function eye3() { const D = V3.rad * 3.2, R = V3.R, c = V3.c; return [c[0] - D * R[6], c[1] - D * R[7], c[2] - D * R[8]]; }
 function look3(dx, dy) { const e = eye3(), fl = V3.F || flyF(frame3()[2]); turn3(-Math.atan(2 * dx / fl), Math.atan(2 * dy / fl)); const D = V3.rad * 3.2, R = V3.R; V3.c = [e[0] + D * R[6], e[1] + D * R[7], e[2] + D * R[8]]; V3.touched = true; V3.anim = null; draw(); }
 function fly3(right, up, fwd) { const R = V3.R, c = V3.c; V3.c = [0, 1, 2].map(k => c[k] + right * R[k] - up * R[3 + k] + fwd * R[6 + k]); V3.touched = true; V3.anim = null; draw(); }
@@ -1030,7 +1030,7 @@ addEventListener("keyup", e => { flyKeys.delete(e.key.toLowerCase()); if (e.key 
 addEventListener("blur", () => { flyKeys.clear(); flyHeld = 0; });
 [["bFwd", 1], ["bBack", -1]].forEach(([id, d]) => { const b = $(id); b.addEventListener("pointerdown", e => { e.preventDefault(); flyHeld = d; try { b.setPointerCapture(e.pointerId); } catch (x) {} flyGo(); }); const stop = () => { flyHeld = 0; }; b.addEventListener("pointerup", stop); b.addEventListener("pointercancel", stop); b.addEventListener("contextmenu", e => e.preventDefault()); });
 /* Switching lenses keeps the middle of the map about the same size: the eye moves to where the wide lens sees what the long one did. */
-function flyShift(d) { if (V3.shifted === d > 0) return; V3.shifted = d > 0; const R = V3.R, k = d * (V3.rad * 3.2 - V3.rad / Math.max(.15, V3.zoom)); V3.c = V3.c.map((v, i) => v + k * R[6 + i]); }
+function flyShift(d) { if (V3.shifted === d > 0) return; V3.shifted = d > 0; const R = V3.R, k = d * (V3.rad * 3.2 - flyF(2) * V3.rad / Math.max(.15, V3.zoom)); V3.c = V3.c.map((v, i) => v + k * R[6 + i]); }
 function setFly(on, quiet) {
   V3.fly = !!on && V3.on; flyShift(V3.fly ? 1 : -1); view.fly3 = !!on; saveView(); flyKeys.clear(); flyHeld = 0;
   $("bFly").setAttribute("aria-pressed", String(V3.fly)); $("flyPad").hidden = !V3.fly; $("bSpin").hidden = !V3.on || calm || V3.fly;
