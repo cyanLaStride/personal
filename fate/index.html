@@ -1698,7 +1698,6 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
     ctx.save(); ctx.globalAlpha = now.playing ? 1 : .55;
     ctx.shadowColor = NCOL; ctx.shadowBlur = 14; ctx.strokeStyle = NCOL; ctx.lineWidth = 3.5;
     ctx.beginPath(); ctx.arc(p[0], p[1], 15, 0, 7); ctx.stroke();
-    ctx.shadowBlur = 0; ctx.fillStyle = NCOL; ctx.beginPath(); ctx.arc(p[0], p[1], 5, 0, 7); ctx.fill();
     ctx.restore();
   }
   function walkLines(at) {
