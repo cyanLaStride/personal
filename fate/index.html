@@ -1691,7 +1691,7 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
     if (WK) walkLines(at);
     nowMark(at);
   };
-  /* Whatever is playing gets a green halo and its title, walk or not. */
+  /* Whatever is playing gets a green halo, walk or not. */
   const NCOL = "#1ed760";
   function nowMark(at) {
     const s = now && byId.get(now.id), p = s && at(s); if (!p) return;
@@ -1699,11 +1699,6 @@ window.__fate = { get songs() { return songs; }, get paths() { return paths; }, 
     ctx.shadowColor = NCOL; ctx.shadowBlur = 14; ctx.strokeStyle = NCOL; ctx.lineWidth = 3.5;
     ctx.beginPath(); ctx.arc(p[0], p[1], 15, 0, 7); ctx.stroke();
     ctx.shadowBlur = 0; ctx.fillStyle = NCOL; ctx.beginPath(); ctx.arc(p[0], p[1], 5, 0, 7); ctx.fill();
-    ctx.font = "700 13px Inter, system-ui, sans-serif"; ctx.textBaseline = "middle"; ctx.textAlign = "center";
-    const t = (now.playing ? "\u266A " : "\u275A\u275A ") + s.t, w = ctx.measureText(t).width + 16, y = p[1] - 32;
-    ctx.fillStyle = "rgba(10,14,20,.92)"; ctx.strokeStyle = NCOL; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.roundRect(p[0] - w / 2, y - 12, w, 24, 12); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = NCOL; ctx.fillText(t, p[0], y + .5);
     ctx.restore();
   }
   function walkLines(at) {
